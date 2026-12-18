@@ -143,7 +143,8 @@ def cmd_progress(args: argparse.Namespace) -> int:
     projects = scan_projects(vault)
     if args.write:
         changed = sync_start_here_progress(vault)
-        print("Updated Start Here.md progress board." if changed else "Start Here.md already up to date.")
+        if not args.json:
+            print("Updated Start Here.md progress board." if changed else "Start Here.md already up to date.")
     if args.json:
         print(json.dumps([p.to_dict() for p in projects], indent=2))
     else:
