@@ -83,12 +83,53 @@ def _redact(raw: str) -> str:
     return f"{raw[:4]}...{raw[-2:]}"
 
 
+def is_sensitive_path(rel_path: str) -> bool:
+    """Return True if a vault-relative path matches local-only or secret files."""
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    parts = [part for part in norm.split("/") if part]
+    if not parts:
+        return False
+    name = parts[-1]
+    lower = name.lower()
+    if any(part in (".obsidian", ".trash") for part in parts[:-1]):
+        return True
+    if name in (".obsidian", ".trash", "Access-local.md"):
+        return True
+    if lower == ".env" or lower.startswith(".env."):
+        return True
+    if lower.endswith((".pem", ".key")):
+        return True
+    if lower.startswith("credentials") and lower.endswith(".json"):
+        return True
+    return False
+
+
+def scan_text_for_secrets(rel_path: str, text: str) -> list[SecretFinding]:
+    """Scan text line-by-line for common secret patterns and return redacted findings."""
+    findings: list[SecretFinding] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        for kind, pattern in SECRET_PATTERNS:
+            match = pattern.search(line)
+            if match:
+                findings.append(
+                    SecretFinding(
+                        rel_path=rel_path,
+                        line_no=line_no,
+                        kind=kind,
+                        redacted=_redact(match.group(0)),
+                    )
+                )
+    return findings
+
+
 def _git(vault: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
     try:
         return subprocess.run(
-            ["git", "-C", str(vault), *args],
+            ["git", "-C", str(vault), "-c", "core.quotepath=false", *args],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
             check=False,
         )
@@ -96,12 +137,32 @@ def _git(vault: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
         return None
 
 
-def _parse_github_slug(remote_url: str) -> str | None:
+def parse_github_slug(remote_url: str) -> str | None:
     m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", remote_url.strip())
     return m.group(1) if m else None
 
 
-def run_doctor(vault: Path, *, check_remote: bool = False) -> DoctorReport:
+def check_github_visibility(slug: str) -> tuple[str | None, str | None]:
+    """Query GitHub repository visibility via gh CLI; returns (visibility, warning)."""
+    try:
+        gh_res = subprocess.run(
+            ["gh", "repo", "view", slug, "--json", "visibility"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=12,
+            check=False,
+        )
+        if gh_res.returncode == 0:
+            info = json.loads(gh_res.stdout)
+            return info.get("visibility"), None
+        return None, "Could not query GitHub visibility via gh CLI."
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return None, "gh CLI unavailable for remote visibility check."
+
+
+def run_doctor(vault: Path, *, check_remote: bool = False, remote_name: str = "origin") -> DoctorReport:
     """Run all local (and optional remote) safety and integrity checks on a vault."""
     all_md = iter_markdown_files(vault, include_templates=True)
     known_stems = {p.stem.casefold() for p in all_md}
@@ -120,18 +181,7 @@ def run_doctor(vault: Path, *, check_remote: bool = False) -> DoctorReport:
                 if target.casefold() not in known_stems:
                     report.broken_links.append(BrokenLink(rel_path=rel, target=target))
 
-        for line_no, line in enumerate(text.splitlines(), start=1):
-            for kind, pattern in SECRET_PATTERNS:
-                match = pattern.search(line)
-                if match:
-                    report.secret_findings.append(
-                        SecretFinding(
-                            rel_path=rel,
-                            line_no=line_no,
-                            kind=kind,
-                            redacted=_redact(match.group(0)),
-                        )
-                    )
+        report.secret_findings.extend(scan_text_for_secrets(rel, text))
 
     # 2. .gitignore checks
     gitignore = vault / ".gitignore"
@@ -152,36 +202,19 @@ def run_doctor(vault: Path, *, check_remote: bool = False) -> DoctorReport:
         tracked = _git(vault, "ls-files")
         if tracked and tracked.returncode == 0:
             for rel_line in tracked.stdout.splitlines():
-                name = Path(rel_line).name
-                if (
-                    name == "Access-local.md"
-                    or name.startswith(".env")
-                    or name.endswith((".pem", ".key"))
-                    or rel_line.startswith(".obsidian/")
-                ):
+                if is_sensitive_path(rel_line):
                     report.tracked_sensitive.append(rel_line)
 
         if check_remote:
-            rem = _git(vault, "remote", "get-url", "origin")
+            rem = _git(vault, "remote", "get-url", remote_name)
             if rem and rem.returncode == 0:
-                slug = _parse_github_slug(rem.stdout)
+                slug = parse_github_slug(rem.stdout)
                 if slug:
                     report.remote_repo = slug
-                    try:
-                        gh_res = subprocess.run(
-                            ["gh", "repo", "view", slug, "--json", "visibility"],
-                            capture_output=True,
-                            text=True,
-                            timeout=12,
-                            check=False,
-                        )
-                        if gh_res.returncode == 0:
-                            info = json.loads(gh_res.stdout)
-                            report.remote_visibility = info.get("visibility")
-                        else:
-                            report.warnings.append("Could not query GitHub visibility via gh CLI.")
-                    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
-                        report.warnings.append("gh CLI unavailable for remote visibility check.")
+                    visibility, warn = check_github_visibility(slug)
+                    report.remote_visibility = visibility
+                    if warn:
+                        report.warnings.append(warn)
     else:
         report.warnings.append("Vault is not a Git repository yet.")
 

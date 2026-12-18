@@ -23,6 +23,8 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
   Catch broken links, leaked keys, missing `.gitignore` rules, and non-private GitHub remotes.
 - **`notehelm progress`**  
   Read checklists in `10 Projects/` and update the summary in `Start Here.md`.
+- **`notehelm backup [paths...]`**  
+  Run `doctor`, preview `git status` and diff, commit and push only approved files, and verify local and remote commits match.
 
 ## Try it
 
@@ -65,6 +67,12 @@ notehelm --vault ~/SecondBrain progress
 
 # Print a project brief with its linked decisions
 notehelm --vault ~/SecondBrain context "GPU Cluster Lab"
+
+# Preview status, diff, and checks before backing up
+notehelm --vault ~/SecondBrain backup
+
+# Commit and push approved files (never force-pushes)
+notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
 ```
 
 ## Vault layout
@@ -108,8 +116,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 NoteHelm is still in progress and built one small piece at a time.
 
 - [x] Core CLI (`init`, `capture`, `search`, `context`, `doctor`, `progress`)
-- [ ] Safe Git backup (`notehelm backup`) *(in progress)*
-- [ ] Agent rules and global skill sync
+- [x] Safe Git backup (`notehelm backup`)
+- [ ] Agent rules and global skill sync *(next)*
 - [ ] Local MCP server (`notehelm mcp`)
 - [ ] Local web view (`notehelm serve`)
 - [ ] PyPI, npm, and Homebrew packages

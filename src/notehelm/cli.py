@@ -11,6 +11,15 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .backup import (
+    BackupResult,
+    default_commit_message,
+    execute_backup,
+    format_backup_plan,
+    format_backup_result,
+    prepare_backup,
+    validate_push_preconditions,
+)
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
 from .templates import (
@@ -140,6 +149,112 @@ def cmd_progress(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_backup(args: argparse.Namespace) -> int:
+    if args.message and not args.commit:
+        print("--message requires --commit.", file=sys.stderr)
+        return 2
+    if args.paths and args.push and not args.commit:
+        print("Passing file paths with --push requires --commit (or omit --push to preview).", file=sys.stderr)
+        return 2
+
+    vault = resolve_vault(args.vault)
+    plan = prepare_backup(
+        vault,
+        paths=args.paths or None,
+        remote_name=args.remote,
+        check_remote=not args.skip_remote_check,
+    )
+
+    # Default mode: safe read-only preview
+    if not args.commit and not args.push:
+        if args.json:
+            print(json.dumps(plan.to_dict(), indent=2))
+        else:
+            print(format_backup_plan(plan, full_diff=args.diff))
+            if plan.ok:
+                if plan.selected_changes:
+                    print('\nPreview only. Run with --commit -m "message" to commit, or add --push to commit and push.')
+                elif plan.ahead_count > 0 and plan.remote_url:
+                    print("\nPreview only. Run with --push to push unpushed commits.")
+                else:
+                    print("\nPreview only. Working tree is clean.")
+        return 0 if plan.ok else 1
+
+    if not plan.ok:
+        blocked = BackupResult(plan=plan, error="Backup blocked by pre-flight checks.")
+        if args.json:
+            print(json.dumps(blocked.to_dict(), indent=2))
+        else:
+            print(format_backup_plan(plan, full_diff=args.diff))
+            print("\nBackup blocked. Fix the issues above and try again.")
+        return 1
+
+    if args.push:
+        push_err = validate_push_preconditions(plan, skip_remote_check=args.skip_remote_check)
+        if push_err:
+            blocked = BackupResult(plan=plan, error=push_err)
+            if args.json:
+                print(json.dumps(blocked.to_dict(), indent=2))
+            else:
+                print(format_backup_plan(plan, full_diff=args.diff))
+                print("")
+                print(format_backup_result(blocked))
+            return 1
+
+    will_commit = args.commit and bool(plan.selected_changes)
+    will_push = args.push
+    printed_preview = False
+
+    if will_commit or will_push:
+        if not args.json:
+            print(format_backup_plan(plan, full_diff=args.diff))
+            printed_preview = True
+
+        if not args.yes:
+            if args.json or not sys.stdin.isatty():
+                err_msg = "Refusing to commit or push non-interactively without --yes."
+                if args.json:
+                    print(json.dumps(BackupResult(plan=plan, error=err_msg).to_dict(), indent=2))
+                else:
+                    print(f"\nFAIL {err_msg}", file=sys.stderr)
+                return 1
+
+            commit_msg = (args.message or "").strip() or default_commit_message(len(plan.selected_changes))
+            if will_commit and will_push:
+                prompt = (
+                    f'\nCommit {len(plan.selected_changes)} file(s) with "{commit_msg}" '
+                    f"and push to {plan.remote_name}/{plan.branch}? [y/N]: "
+                )
+            elif will_commit:
+                prompt = f'\nCommit {len(plan.selected_changes)} file(s) with "{commit_msg}"? [y/N]: '
+            else:
+                prompt = f"\nPush branch {plan.branch} to {plan.remote_name}? [y/N]: "
+
+            try:
+                answer = input(prompt).strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                print("\nCancelled. No changes were committed or pushed.")
+                return 1
+            if answer not in ("y", "yes"):
+                print("Cancelled. No changes were committed or pushed.")
+                return 1
+
+    result = execute_backup(
+        plan,
+        commit=args.commit,
+        push=args.push,
+        message=args.message,
+        skip_remote_check=args.skip_remote_check,
+    )
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        if printed_preview:
+            print("")
+        print(format_backup_result(result))
+    return 0 if result.ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="notehelm",
@@ -183,6 +298,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_prog.add_argument("--write", action="store_true", help="Update the progress table inside Start Here.md")
     p_prog.add_argument("--json", action="store_true", help="Output JSON")
     p_prog.set_defaults(func=cmd_progress)
+
+    p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")
+    p_bak.add_argument("paths", nargs="*", help="Optional files or folders to include in this backup")
+    p_bak.add_argument("--commit", action="store_true", help="Commit the approved files")
+    p_bak.add_argument("--push", action="store_true", help="Push branch to remote (never force-pushes) and verify SHA")
+    p_bak.add_argument("-m", "--message", help="Commit message (used with --commit)")
+    p_bak.add_argument("--remote", default="origin", help="Git remote name (default: origin)")
+    p_bak.add_argument("-y", "--yes", action="store_true", help="Skip interactive confirmation prompt")
+    p_bak.add_argument("--diff", action="store_true", help="Show full diff output without truncation")
+    p_bak.add_argument("--skip-remote-check", action="store_true", help="Skip GitHub visibility check via gh CLI")
+    p_bak.add_argument("--json", action="store_true", help="Output JSON")
+    p_bak.set_defaults(func=cmd_backup)
 
     return parser
 
