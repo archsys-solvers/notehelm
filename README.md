@@ -1,31 +1,44 @@
 # NoteHelm
 
+[![Status: In Progress](https://img.shields.io/badge/status-in%20progress-b45309?style=flat-square)](#progress)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](https://www.python.org/)
 [![Dependencies: 0](https://img.shields.io/badge/dependencies-0-2055c5?style=flat-square)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
 
 A small CLI for keeping a local Obsidian vault clean, checked, and easy to use with coding agents like Claude Code, Codex, Cursor, and Gemini.
 
-Your notes stay plain Markdown in Git on your own machine. There is no database, no background service, and no third-party Python dependencies.
+Your notes stay plain Markdown in Git on your own machine. No database, no background service, and no third-party Python dependencies.
 
 ## What it does
 
-| Command | What it is for |
-|---|---|
-| `notehelm init [path]` | Set up a new vault with folders, templates, `.gitignore`, and agent rules (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) |
-| `notehelm capture "text"` | Drop a note into `00 Inbox` with its source and date without overwriting existing files |
-| `notehelm search "query"` | Search notes by title, path, or text and print the file path and line number |
-| `notehelm context "project"` | Bundle a project page and its linked notes into one brief for a new chat |
-| `notehelm doctor` | Check for broken wiki-links, accidental tokens or keys, missing `.gitignore` rules, and private GitHub repo visibility |
-| `notehelm progress` | Read checklists in `10 Projects/` and print or update the summary table in `Start Here.md` |
+- **`notehelm init [path]`**  
+  Set up a vault with folders, templates, `.gitignore`, and agent files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
+- **`notehelm capture "text"`**  
+  Save a quick note in `00 Inbox` with date and source, without overwriting existing files.
+- **`notehelm search "query"`**  
+  Search titles and text, printing file paths and line numbers.
+- **`notehelm context "project"`**  
+  Bundle a project page and its linked notes into one brief for a new chat.
+- **`notehelm doctor`**  
+  Catch broken links, leaked keys, missing `.gitignore` rules, and non-private GitHub remotes.
+- **`notehelm progress`**  
+  Read checklists in `10 Projects/` and update the summary in `Start Here.md`.
 
 ## Try it
 
-Install locally from this repo:
+Install locally with `uv` (recommended on macOS and Linux):
 
 ```bash
 git clone https://github.com/archsys-solvers/notehelm.git
 cd notehelm
+uv tool install -e .
+```
+
+Or inside a Python virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -e .
 ```
 
@@ -90,14 +103,16 @@ Run tests:
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-## Roadmap
+## Progress
 
-Core CLI commands (`init`, `capture`, `search`, `context`, `doctor`, `progress`) are working now. Planned next, one small piece at a time:
+NoteHelm is still in progress and built one small piece at a time.
 
-- Safe Git backup command (`notehelm backup`)
-- Agent rule and global skill installer
-- Local MCP server (`notehelm mcp`)
-- Local web view (`notehelm serve`)
+- [x] Core CLI (`init`, `capture`, `search`, `context`, `doctor`, `progress`)
+- [ ] Safe Git backup (`notehelm backup`) *(in progress)*
+- [ ] Agent rules and global skill sync
+- [ ] Local MCP server (`notehelm mcp`)
+- [ ] Local web view (`notehelm serve`)
+- [ ] PyPI, npm, and Homebrew packages
 
 ## License
 
