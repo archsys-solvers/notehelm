@@ -1,15 +1,27 @@
-# NoteHelm
+<div align="center">
+  <img src="assets/notehelm-avatar.svg" width="112" height="112" alt="NoteHelm">
+  <h1>NoteHelm</h1>
+  <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready for coding agents.</p>
+  <p>
+    <img src="https://img.shields.io/badge/status-in%20progress-d97706?style=flat-square" alt="Status: In Progress">
+    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-1e56c5?style=flat-square" alt="Python 3.10+"></a>
+    <a href="#requirements"><img src="https://img.shields.io/badge/dependencies-0-0f917b?style=flat-square" alt="Dependencies: 0"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f172a?style=flat-square" alt="License: MIT"></a>
+  </p>
+  <p>
+    <a href="#commands">Commands</a> ·
+    <a href="#install">Install</a> ·
+    <a href="#examples">Examples</a> ·
+    <a href="#vault-layout">Vault layout</a> ·
+    <a href="#requirements">Requirements</a>
+  </p>
+</div>
 
-![Status: In Progress](https://img.shields.io/badge/status-in%20progress-b45309?style=flat-square)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](https://www.python.org/)
-[![Dependencies: 0](https://img.shields.io/badge/dependencies-0-2055c5?style=flat-square)](#requirements)
-[![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
+---
 
-A small CLI for keeping a local Obsidian vault clean, checked, and easy to use with coding agents like Claude Code, Codex, Cursor, and Gemini.
+Your notes stay plain Markdown in Git on your own machine. No database, no background service, and no third-party Python dependencies. Built to work cleanly with Claude Code, Codex, Cursor, Antigravity, and Gemini CLI.
 
-Your notes stay plain Markdown in Git on your own machine. No database, no background service, and no third-party Python dependencies.
-
-## What it does
+## Commands
 
 - **`notehelm init [path]`**  
   Set up a vault with folders, templates, `.gitignore`, and agent files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
@@ -26,7 +38,7 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
 - **`notehelm backup [paths...]`**  
   Run `doctor`, preview `git status` and diff, commit and push only approved files, and verify local and remote commits match.
 
-## Try it
+## Install
 
 Install locally with `uv` (recommended on macOS and Linux):
 
@@ -36,7 +48,10 @@ cd notehelm
 uv tool install -e .
 ```
 
-Or inside a Python virtual environment:
+<details>
+<summary>Other install options (venv or run from source)</summary>
+
+Inside a Python virtual environment:
 
 ```bash
 python3 -m venv .venv
@@ -50,7 +65,9 @@ Or run straight from source without installing:
 PYTHONPATH=src python3 -m notehelm --help
 ```
 
-Common commands:
+</details>
+
+## Examples
 
 ```bash
 # Create a new vault

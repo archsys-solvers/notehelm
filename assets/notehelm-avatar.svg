@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NoteHelm logo">
+  <!-- Clean circular backdrop for both light and dark themes -->
+  <circle cx="256" cy="256" r="244" fill="#F8FAFC"/>
+
+  <!-- Evenly spaced 24-dash circular border -->
+  <circle
+    cx="256"
+    cy="256"
+    r="214"
+    fill="none"
+    stroke="#0F172A"
+    stroke-width="12"
+    stroke-dasharray="28 28.025"
+    stroke-dashoffset="14"
+  />
+
+  <!-- Inner helm spokes -->
+  <g stroke="#0F172A" stroke-width="18" stroke-linecap="butt">
+    <line x1="256" y1="122" x2="256" y2="390"/>
+    <line x1="122" y1="256" x2="390" y2="256"/>
+    <line x1="161.25" y1="161.25" x2="350.75" y2="350.75"/>
+    <line x1="350.75" y1="161.25" x2="161.25" y2="350.75"/>
+  </g>
+
+  <!-- Outer helm handles -->
+  <g stroke-width="22" stroke-linecap="round">
+    <!-- Left / vertical cobalt handles -->
+    <line x1="256" y1="122" x2="256" y2="82" stroke="#1E56C5"/>
+    <line x1="161.25" y1="161.25" x2="132.96" y2="132.96" stroke="#1E56C5"/>
+    <line x1="122" y1="256" x2="82" y2="256" stroke="#1E56C5"/>
+    <line x1="161.25" y1="350.75" x2="132.96" y2="379.04" stroke="#1E56C5"/>
+    <line x1="256" y1="390" x2="256" y2="430" stroke="#1E56C5"/>
+
+    <!-- Top-right amber accent handle -->
+    <line x1="350.75" y1="161.25" x2="379.04" y2="132.96" stroke="#E07A0A"/>
+
+    <!-- Right / bottom-right teal handles -->
+    <line x1="390" y1="256" x2="430" y2="256" stroke="#0F917B"/>
+    <line x1="350.75" y1="350.75" x2="379.04" y2="379.04" stroke="#0F917B"/>
+  </g>
+
+  <!-- Split cobalt and teal wheel ring -->
+  <path
+    d="M 256 390 A 134 134 0 0 1 256 122"
+    fill="none"
+    stroke="#1E56C5"
+    stroke-width="26"
+  />
+  <path
+    d="M 256 122 A 134 134 0 0 1 256 390"
+    fill="none"
+    stroke="#0F917B"
+    stroke-width="26"
+  />
+
+  <!-- Center folded note with crisp halo -->
+  <path
+    d="M 212 186 L 278 186 L 314 222 L 314 312 A 14 14 0 0 1 300 326 L 212 326 A 14 14 0 0 1 198 312 L 198 200 A 14 14 0 0 1 212 186 Z"
+    fill="#F8FAFC"
+    stroke="#F8FAFC"
+    stroke-width="20"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 212 186 L 278 186 L 314 222 L 314 312 A 14 14 0 0 1 300 326 L 212 326 A 14 14 0 0 1 198 312 L 198 200 A 14 14 0 0 1 212 186 Z"
+    fill="#0F172A"
+  />
+  <!-- Folded corner accent -->
+  <path
+    d="M 278 186 L 278 214 Q 278 222 286 222 L 314 222 Z"
+    fill="#E07A0A"
+  />
+  <!-- Note lines -->
+  <rect x="222" y="250" width="68" height="11" rx="3" fill="#F8FAFC"/>
+  <rect x="222" y="274" width="68" height="11" rx="3" fill="#F8FAFC"/>
+</svg>
