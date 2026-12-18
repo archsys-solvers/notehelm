@@ -1,0 +1,178 @@
+"""Unit tests for the NoteHelm MCP server (`notehelm mcp`)."""
+
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from typing import Any
+
+from notehelm.cli import main
+from notehelm.mcp import LATEST_PROTOCOL_VERSION, McpServer
+
+
+class McpTestBase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.vault = Path(self.tmp.name) / "TestVault"
+        with redirect_stdout(io.StringIO()):
+            main(["init", str(self.vault), "--project", "Cluster Alpha"])
+        decision = self.vault / "30 Decisions" / "Use Slurm.md"
+        decision.write_text(
+            "# Decision: Use Slurm\n\n**Status:** confirmed\n**Date:** 17 Dec 2026\n**Project:** [[Cluster Alpha]]\n\n"
+            "## Decision\nUse Slurm as the scheduler.\n",
+            encoding="utf-8",
+        )
+        hub = self.vault / "10 Projects" / "Cluster Alpha.md"
+        hub.write_text(hub.read_text(encoding="utf-8") + "\n- [[Use Slurm]]\n", encoding="utf-8")
+        self.log = io.StringIO()
+        self.server = self.make_server()
+        self._next_id = 0
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def make_server(self, **kwargs: Any) -> McpServer:
+        return McpServer(self.vault, log=self.log, **kwargs)
+
+    def request(self, method: str, params: dict[str, Any] | None = None, server: McpServer | None = None) -> dict[str, Any]:
+        self._next_id += 1
+        msg: dict[str, Any] = {"jsonrpc": "2.0", "id": self._next_id, "method": method}
+        if params is not None:
+            msg["params"] = params
+        reply = (server or self.server).handle(msg)
+        assert isinstance(reply, dict)
+        self.assertEqual(reply["id"], self._next_id)
+        return reply
+
+    def call(self, name: str, arguments: dict[str, Any] | None = None, server: McpServer | None = None) -> dict[str, Any]:
+        reply = self.request("tools/call", {"name": name, "arguments": arguments or {}}, server=server)
+        self.assertIn("result", reply, reply)
+        return reply["result"]
+
+
+class NoteHelmMcpProtocolTests(McpTestBase):
+    def test_initialize_negotiates_version_and_ships_vault_rules(self) -> None:
+        reply = self.request(
+            "initialize",
+            {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test-client", "version": "1"}},
+        )
+        result = reply["result"]
+        self.assertEqual(result["protocolVersion"], "2025-06-18")
+        self.assertEqual(result["serverInfo"]["name"], "notehelm")
+        self.assertIn("tools", result["capabilities"])
+        self.assertIn("Working rules for AI agents", result["instructions"])
+        self.assertIn("test-client", self.log.getvalue())
+
+        unknown = self.request("initialize", {"protocolVersion": "1999-01-01"}, server=self.make_server())
+        self.assertEqual(unknown["result"]["protocolVersion"], LATEST_PROTOCOL_VERSION)
+
+    def test_tools_list_has_schemas_and_read_only_annotations(self) -> None:
+        tools = {t["name"]: t for t in self.request("tools/list")["result"]["tools"]}
+        for name in (
+            "vault_status",
+            "search_vault",
+            "get_project_context",
+            "list_projects",
+            "find_decision",
+            "read_note",
+            "check_vault_health",
+            "preview_backup",
+        ):
+            self.assertIn(name, tools)
+            self.assertEqual(tools[name]["inputSchema"]["type"], "object")
+            self.assertTrue(tools[name]["annotations"]["readOnlyHint"])
+        self.assertEqual(tools["search_vault"]["inputSchema"]["required"], ["query"])
+
+    def test_protocol_errors_ping_and_notifications(self) -> None:
+        self.assertEqual(self.request("ping")["result"], {})
+        self.assertEqual(self.request("resources/list")["error"]["code"], -32601)
+        self.assertEqual(self.request("tools/call", {"name": "nope"})["error"]["code"], -32602)
+        self.assertIsNone(self.server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        self.assertTrue(self.server.initialized)
+        self.assertIsNone(self.server.handle({"jsonrpc": "2.0", "id": 9, "result": {}}))
+        self.assertEqual(self.server.handle({"id": 1, "method": "ping"})["error"]["code"], -32600)
+        self.assertEqual(json.loads(self.server.handle_line("{not json"))["error"]["code"], -32700)
+
+    def test_serve_loop_writes_only_json_lines_to_stdout(self) -> None:
+        lines = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "vault_status", "arguments": {}}},
+        ]
+        instream = io.StringIO("\n".join(json.dumps(m) for m in lines) + "\n\n")
+        outstream = io.StringIO()
+        code = self.server.serve(instream, outstream)
+        self.assertEqual(code, 0)
+        replies = [json.loads(line) for line in outstream.getvalue().splitlines()]
+        self.assertEqual([r["id"] for r in replies], [1, 2])
+        self.assertFalse(replies[1]["result"]["isError"])
+        self.assertIn("serving", self.log.getvalue())
+
+
+class NoteHelmMcpReadToolTests(McpTestBase):
+    def test_search_returns_cited_hits_and_hides_machine_local_notes(self) -> None:
+        result = self.call("search_vault", {"query": "Slurm scheduler"})
+        self.assertFalse(result["isError"])
+        self.assertIn("`30 Decisions/Use Slurm.md:", result["content"][0]["text"])
+        self.assertEqual(result["structuredContent"]["hits"][0]["source_date"], "17 Dec 2026")
+
+        local = self.call("search_vault", {"query": "Fresh-session prompt"})
+        paths = [h["rel_path"] for h in local["structuredContent"]["hits"]]
+        self.assertNotIn("Access-local.md", paths)
+
+        missing = self.call("search_vault", {"query": "kubernetes"})
+        self.assertIn("not found", missing["content"][0]["text"])
+
+        bad = self.call("search_vault", {})
+        self.assertTrue(bad["isError"])
+
+    def test_project_context_and_unknown_project(self) -> None:
+        ctx = self.call("get_project_context", {"project": "cluster"})
+        self.assertFalse(ctx["isError"])
+        self.assertIn("30 Decisions/Use Slurm.md", ctx["content"][0]["text"])
+
+        missing = self.call("get_project_context", {"project": "Nope"})
+        self.assertTrue(missing["isError"])
+        self.assertIn("Cluster Alpha", missing["content"][0]["text"])
+
+    def test_find_decision_keeps_status_and_original_wording(self) -> None:
+        result = self.call("find_decision", {"query": "slurm"})
+        decision = result["structuredContent"]["decisions"][0]
+        self.assertEqual(decision["status"], "confirmed")
+        self.assertEqual(decision["date"], "17 Dec 2026")
+        self.assertIn("Use Slurm as the scheduler.", result["content"][0]["text"])
+        self.assertEqual(self.call("find_decision", {"query": "kafka"})["structuredContent"]["decisions"], [])
+
+    def test_read_note_by_path_and_name_with_guards(self) -> None:
+        by_path = self.call("read_note", {"path": "30 Decisions/Use Slurm.md"})
+        self.assertIn("Source: `30 Decisions/Use Slurm.md` · source date 17 Dec 2026", by_path["content"][0]["text"])
+        by_name = self.call("read_note", {"path": "Use Slurm"})
+        self.assertEqual(by_name["structuredContent"]["path"], "30 Decisions/Use Slurm.md")
+
+        for blocked in ("../outside.md", "Access-local.md", "/etc/passwd", ".cursor/rules/x.md"):
+            res = self.call("read_note", {"path": blocked})
+            self.assertTrue(res["isError"], blocked)
+
+    def test_health_status_projects_and_backup_preview(self) -> None:
+        health = self.call("check_vault_health")
+        self.assertIn("RESULT: HEALTHY", health["content"][0]["text"])
+        status = self.call("vault_status")
+        self.assertEqual(status["structuredContent"]["projects"][0]["name"], "Cluster Alpha")
+        projects = self.call("list_projects")
+        self.assertIn("[[Cluster Alpha]]", projects["content"][0]["text"])
+        preview = self.call("preview_backup")
+        self.assertIn("never commits or pushes", preview["content"][0]["text"])
+
+    def test_structured_content_only_for_newer_protocols(self) -> None:
+        old = self.make_server()
+        old.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}})
+        result = self.call("list_projects", server=old)
+        self.assertNotIn("structuredContent", result)
+
+
+if __name__ == "__main__":
+    unittest.main()
