@@ -11,7 +11,6 @@
   </p>
   <p>
     <a href="#use-it-from-your-ai-agent-mcp"><img src="https://img.shields.io/badge/MCP-stdio%20server-0f917b?style=flat-square&logo=modelcontextprotocol&logoColor=white" alt="MCP server"></a>
-    <a href="#use-it-from-your-ai-agent-mcp"><img src="https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini-0f172a?style=flat-square" alt="Works with Claude Code, Codex, Cursor, Gemini"></a>
     <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-1e56c5?style=flat-square" alt="macOS, Linux, Windows"></a>
     <!-- swap these two for live npm/pypi version badges once the packages are published -->
     <a href="npm/"><img src="https://img.shields.io/badge/npm-coming%20soon-64748b?style=flat-square&logo=npm&logoColor=white" alt="npm: coming soon"></a>
