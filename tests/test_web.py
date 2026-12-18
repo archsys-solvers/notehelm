@@ -53,7 +53,9 @@ class NoteHelmWebTests(unittest.TestCase):
         self.assertEqual(snap["decisions"][0]["title"], "Use Slurm")
         self.assertEqual(snap["decisions"][0]["status"], "confirmed")
         self.assertEqual(snap["decisions"][0]["project"], "Cluster Alpha")
+        self.assertGreater(snap["decisions"][0]["date_ts"], 0)
         self.assertEqual(snap["inbox"][0]["title"], "VLAN check")
+        self.assertTrue(all(n["modified"] and n["modified_ts"] > 0 for n in snap["notes"]))
 
         # Machine-local files must never appear in notes catalog
         paths = [n["path"] for n in snap["notes"]]
@@ -83,6 +85,8 @@ class NoteHelmWebTests(unittest.TestCase):
                 html = resp.read().decode("utf-8")
                 self.assertIn('closedby="any"', html)
                 self.assertIn("NoteHelm", html)
+                for view_id in ("view-overview", "view-graph", "view-doctor", "graph-legend", "ov-map"):
+                    self.assertIn(f'id="{view_id}"', html)
 
             with opener.open(f"http://127.0.0.1:{port}/api/vault") as resp:
                 data = json.loads(resp.read().decode("utf-8"))

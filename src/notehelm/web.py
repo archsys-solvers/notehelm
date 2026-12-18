@@ -200,6 +200,17 @@ def read_safe_note(vault: Path, raw_path: str) -> dict[str, Any] | None:
     }
 
 
+def _date_ts(raw: str) -> float:
+    """Parse dates like '18 Dec 2026' into a sortable timestamp (0 when unknown)."""
+    cleaned = (raw or "").strip().split(",")[0].strip()
+    for fmt in ("%d %b %Y", "%d %B %Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(cleaned, fmt).replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+    return 0.0
+
+
 def _scan_decisions(vault: Path) -> list[dict[str, Any]]:
     decisions_dir = vault / "30 Decisions"
     if not decisions_dir.is_dir():
@@ -217,12 +228,14 @@ def _scan_decisions(vault: Path) -> list[dict[str, Any]]:
         project_raw = _field(text, "Project")
         project_links = extract_wikilinks(project_raw)
         project = project_links[0] if project_links else project_raw.strip("[] ")
+        date_label = _field(text, "Date") or extract_date_hint(text) or "unknown"
         rows.append(
             {
                 "path": rel,
                 "title": extract_title(path, text).removeprefix("Decision:").strip(),
                 "status": raw_status,
-                "date": _field(text, "Date") or extract_date_hint(text) or "unknown",
+                "date": date_label,
+                "date_ts": _date_ts(date_label),
                 "project": project,
                 "replaces": _field(text, "Replaces"),
                 "excerpt": _first_excerpt(text),
@@ -266,6 +279,7 @@ def _scan_notes_catalog(vault: Path) -> list[dict[str, Any]]:
         rel = path.relative_to(vault).as_posix()
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
+            mtime = path.stat().st_mtime
         except OSError:
             continue
         rows.append(
@@ -275,6 +289,8 @@ def _scan_notes_catalog(vault: Path) -> list[dict[str, Any]]:
                 "title": extract_title(path, text),
                 "folder": _folder_group(rel),
                 "source_date": extract_date_hint(text) or "",
+                "modified": datetime.fromtimestamp(mtime, timezone.utc).strftime("%d %b %Y"),
+                "modified_ts": mtime,
                 "excerpt": _first_excerpt(text, max_len=140),
             }
         )
