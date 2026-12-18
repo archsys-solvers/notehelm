@@ -23,6 +23,7 @@ from .backup import (
 )
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
+from .skill import format_skill_report, install_local_skill
 from .templates import (
     AGENTS_MD,
     CLAUDE_MD,
@@ -275,6 +276,30 @@ def cmd_agents_sync(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_skill_install(args: argparse.Namespace) -> int:
+    if args.check and args.force:
+        print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
+        return 2
+    vault = resolve_vault(args.vault)
+    home = Path(args.home) if args.home else None
+    report = install_local_skill(
+        vault,
+        targets=args.targets,
+        skill_name=args.name,
+        remote_repo=args.remote_repo,
+        home_dir=home,
+        copy=args.copy,
+        force=args.force,
+        check=args.check,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(format_skill_report(report))
+    return 0 if report.ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="notehelm",
@@ -347,6 +372,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_agents_sync.add_argument("--force", action="store_true", help="Overwrite customized agent files with templates")
     p_agents_sync.add_argument("--json", action="store_true", help="Output JSON")
     p_agents_sync.set_defaults(func=cmd_agents_sync)
+
+    p_skill = sub.add_parser("skill", help="Manage machine-local agent skills for this vault")
+    skill_sub = p_skill.add_subparsers(dest="skill_command", required=True)
+    p_skill_install = skill_sub.add_parser(
+        "install",
+        help="Install machine-local second-brain skill into ~/.agents, ~/.claude, and ~/.codex",
+    )
+    p_skill_install.add_argument(
+        "--targets",
+        default="all",
+        help="Comma-separated targets: agents, claude, codex, or all (default: all)",
+    )
+    p_skill_install.add_argument("--name", default="second-brain", help="Skill folder name (default: second-brain)")
+    p_skill_install.add_argument("--remote-repo", help="Optional private backup repo slug (auto-detected from origin)")
+    p_skill_install.add_argument("--home", help="Override home directory for skill installation")
+    p_skill_install.add_argument("--copy", action="store_true", help="Copy SKILL.md to each target instead of symlinking")
+    p_skill_install.add_argument("--check", action="store_true", help="Check whether installed skills match this vault")
+    p_skill_install.add_argument("--dry-run", action="store_true", help="Preview installation without writing files")
+    p_skill_install.add_argument("--force", action="store_true", help="Overwrite existing customized skills or links")
+    p_skill_install.add_argument("--json", action="store_true", help="Output JSON")
+    p_skill_install.set_defaults(func=cmd_skill_install)
 
     return parser
 
