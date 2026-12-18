@@ -26,7 +26,7 @@ Install locally from this repo:
 ```bash
 git clone https://github.com/archsys-solvers/notehelm.git
 cd notehelm
-python3 -m pip install --no-build-isolation --no-deps -e .
+python3 -m pip install -e .
 ```
 
 Or run straight from source without installing:
