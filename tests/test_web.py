@@ -96,10 +96,10 @@ class NoteHelmWebTests(unittest.TestCase):
                     "view-doctor",
                     "graph-legend",
                     "ov-map",
-                    "cmd-dialog",
-                    "g-mode-orbital",
-                    "g-mode-force",
-                    "g-scope-1",
+                    "graph-canvas",
+                    "g-dim-2d",
+                    "g-dim-3d",
+                    "g-deg-hist",
                 ):
                     self.assertIn(f'id="{view_id}"', html)
 
