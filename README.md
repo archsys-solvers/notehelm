@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/notehelm-avatar.svg" width="112" height="112" alt="NoteHelm">
   <h1>NoteHelm</h1>
-  <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready for coding agents.</p>
+  <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready As second brain .</p>
   <p>
     <img src="https://img.shields.io/badge/status-in%20progress-d97706?style=flat-square" alt="Status: In Progress">
     <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-1e56c5?style=flat-square" alt="Python 3.10+"></a>
