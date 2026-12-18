@@ -28,6 +28,7 @@ from .progress import format_progress_table, scan_projects, sync_start_here_prog
 from .mcp import CLIENT_CONFIGS, McpServer, render_client_config
 from .skill import format_skill_report, install_local_skill
 from .status import collect_status, format_status
+from .web import serve_vault
 from .templates import (
     AGENTS_MD,
     CLAUDE_MD,
@@ -292,6 +293,19 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0 if status.healthy else 1
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    vault = Path.cwd() if args.demo else resolve_vault(args.vault)
+    return serve_vault(
+        vault,
+        host=args.host,
+        port=args.port,
+        open_browser=args.open,
+        check_remote=args.check_remote,
+        export_dir=Path(args.export) if args.export else None,
+        demo=args.demo,
+    )
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     vault = resolve_vault(args.vault)
     if args.print_config:
@@ -398,6 +412,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.add_argument("--no-color", action="store_true", help="Disable colored output")
     p_status.add_argument("--json", action="store_true", help="Output JSON")
     p_status.set_defaults(func=cmd_status)
+
+    p_serve = sub.add_parser("serve", help="Run local read-only web dashboard or export a static site")
+    p_serve.add_argument("--host", default="127.0.0.1", help="Host address to bind (default: 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=8787, help="Port to listen on (default: 8787)")
+    p_serve.add_argument("--open", action="store_true", help="Open the dashboard in your default browser")
+    p_serve.add_argument("--check-remote", action="store_true", help="Also verify GitHub remote visibility via gh CLI")
+    p_serve.add_argument("--export", metavar="DIR", help="Export a self-contained static HTML site into DIR")
+    p_serve.add_argument("--demo", action="store_true", help="Use a built-in sample vault (safe for public demos)")
+    p_serve.set_defaults(func=cmd_serve)
 
     p_mcp = sub.add_parser("mcp", help="Run a local MCP server on stdio so AI agents can use the vault safely")
     p_mcp.add_argument("--read-only", action="store_true", help="Hide tools that write notes (capture, progress)")

@@ -63,6 +63,8 @@ notehelm --vault ~/SecondBrain capture "Check MTU 9000" --source "Lab"
 notehelm --vault ~/SecondBrain context "GPU Cluster Lab"         # project brief for a new chat
 notehelm --vault ~/SecondBrain backup                            # preview status, diff, and checks
 notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
+notehelm --vault ~/SecondBrain serve --open                      # open local web dashboard (read-only)
+notehelm serve --demo --export _site                             # export static HTML demo
 ```
 
 <p align="center">
