@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import sys
 from datetime import datetime, timezone
@@ -24,6 +25,7 @@ from .backup import (
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
 from .skill import format_skill_report, install_local_skill
+from .status import collect_status, format_status
 from .templates import (
     AGENTS_MD,
     CLAUDE_MD,
@@ -277,6 +279,17 @@ def cmd_agents_sync(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    vault = resolve_vault(args.vault)
+    status = collect_status(vault, check_remote=args.check_remote)
+    if args.json:
+        print(json.dumps(status.to_dict(), indent=2))
+    else:
+        use_color = sys.stdout.isatty() and not args.no_color and not os.environ.get("NO_COLOR")
+        print(format_status(status, color=use_color))
+    return 0 if status.healthy else 1
+
+
 def cmd_skill_install(args: argparse.Namespace) -> int:
     if args.check and args.force:
         print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
@@ -344,6 +357,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_prog.add_argument("--write", action="store_true", help="Update the progress table inside Start Here.md")
     p_prog.add_argument("--json", action="store_true", help="Output JSON")
     p_prog.set_defaults(func=cmd_progress)
+
+    p_status = sub.add_parser("status", help="One-screen dashboard: health, git sync, inbox, agents, projects")
+    p_status.add_argument("--check-remote", action="store_true", help="Also verify GitHub remote visibility via gh CLI")
+    p_status.add_argument("--no-color", action="store_true", help="Disable colored output")
+    p_status.add_argument("--json", action="store_true", help="Output JSON")
+    p_status.set_defaults(func=cmd_status)
 
     p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")
     p_bak.add_argument("paths", nargs="*", help="Optional files or folders to include in this backup")

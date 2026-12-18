@@ -23,6 +23,8 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
 
 ## Commands
 
+- **`notehelm status`**  
+  One-screen dashboard: vault health, git sync, inbox count, agent files, and progress bars for every project.
 - **`notehelm init [path]`**  
   Set up a vault with folders, templates, `.gitignore`, and agent files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
 - **`notehelm capture "text"`**  
@@ -74,6 +76,9 @@ PYTHONPATH=src python3 -m notehelm --help
 ## Examples
 
 ```bash
+# See everything at a glance
+notehelm --vault ~/SecondBrain status
+
 # Create a new vault
 notehelm init ~/SecondBrain --project "GPU Cluster Lab"
 
