@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import sys
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .agents import format_agents_report, sync_agent_files
 from .backup import (
     BackupResult,
     default_commit_message,
@@ -22,6 +24,8 @@ from .backup import (
 )
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
+from .skill import format_skill_report, install_local_skill
+from .status import collect_status, format_status
 from .templates import (
     AGENTS_MD,
     CLAUDE_MD,
@@ -141,7 +145,8 @@ def cmd_progress(args: argparse.Namespace) -> int:
     projects = scan_projects(vault)
     if args.write:
         changed = sync_start_here_progress(vault)
-        print("Updated Start Here.md progress board." if changed else "Start Here.md already up to date.")
+        if not args.json:
+            print("Updated Start Here.md progress board." if changed else "Start Here.md already up to date.")
     if args.json:
         print(json.dumps([p.to_dict() for p in projects], indent=2))
     else:
@@ -255,6 +260,60 @@ def cmd_backup(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def cmd_agents_sync(args: argparse.Namespace) -> int:
+    if args.check and args.force:
+        print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
+        return 2
+    vault = resolve_vault(args.vault)
+    report = sync_agent_files(
+        vault,
+        targets=args.targets,
+        force=args.force,
+        check=args.check,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(format_agents_report(report))
+    return 0 if report.ok else 1
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    vault = resolve_vault(args.vault)
+    status = collect_status(vault, check_remote=args.check_remote)
+    if args.json:
+        print(json.dumps(status.to_dict(), indent=2))
+    else:
+        use_color = sys.stdout.isatty() and not args.no_color and not os.environ.get("NO_COLOR")
+        print(format_status(status, color=use_color))
+    return 0 if status.healthy else 1
+
+
+def cmd_skill_install(args: argparse.Namespace) -> int:
+    if args.check and args.force:
+        print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
+        return 2
+    vault = resolve_vault(args.vault)
+    home = Path(args.home) if args.home else None
+    report = install_local_skill(
+        vault,
+        targets=args.targets,
+        skill_name=args.name,
+        remote_repo=args.remote_repo,
+        home_dir=home,
+        copy=args.copy,
+        force=args.force,
+        check=args.check,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(format_skill_report(report))
+    return 0 if report.ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="notehelm",
@@ -299,6 +358,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_prog.add_argument("--json", action="store_true", help="Output JSON")
     p_prog.set_defaults(func=cmd_progress)
 
+    p_status = sub.add_parser("status", help="One-screen dashboard: health, git sync, inbox, agents, projects")
+    p_status.add_argument("--check-remote", action="store_true", help="Also verify GitHub remote visibility via gh CLI")
+    p_status.add_argument("--no-color", action="store_true", help="Disable colored output")
+    p_status.add_argument("--json", action="store_true", help="Output JSON")
+    p_status.set_defaults(func=cmd_status)
+
     p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")
     p_bak.add_argument("paths", nargs="*", help="Optional files or folders to include in this backup")
     p_bak.add_argument("--commit", action="store_true", help="Commit the approved files")
@@ -310,6 +375,44 @@ def build_parser() -> argparse.ArgumentParser:
     p_bak.add_argument("--skip-remote-check", action="store_true", help="Skip GitHub visibility check via gh CLI")
     p_bak.add_argument("--json", action="store_true", help="Output JSON")
     p_bak.set_defaults(func=cmd_backup)
+
+    p_agents = sub.add_parser("agents", help="Manage vault agent instruction files")
+    agents_sub = p_agents.add_subparsers(dest="agents_command", required=True)
+    p_agents_sync = agents_sub.add_parser(
+        "sync",
+        help="Generate and sync AGENTS.md, CLAUDE.md, GEMINI.md, and Cursor rules",
+    )
+    p_agents_sync.add_argument(
+        "--targets",
+        default="all",
+        help="Comma-separated targets: agents, claude, gemini, cursor, or all (default: all)",
+    )
+    p_agents_sync.add_argument("--check", action="store_true", help="Check whether files exist and match templates")
+    p_agents_sync.add_argument("--dry-run", action="store_true", help="Preview changes without writing files")
+    p_agents_sync.add_argument("--force", action="store_true", help="Overwrite customized agent files with templates")
+    p_agents_sync.add_argument("--json", action="store_true", help="Output JSON")
+    p_agents_sync.set_defaults(func=cmd_agents_sync)
+
+    p_skill = sub.add_parser("skill", help="Manage machine-local agent skills for this vault")
+    skill_sub = p_skill.add_subparsers(dest="skill_command", required=True)
+    p_skill_install = skill_sub.add_parser(
+        "install",
+        help="Install machine-local second-brain skill into ~/.agents, ~/.claude, and ~/.codex",
+    )
+    p_skill_install.add_argument(
+        "--targets",
+        default="all",
+        help="Comma-separated targets: agents, claude, codex, or all (default: all)",
+    )
+    p_skill_install.add_argument("--name", default="second-brain", help="Skill folder name (default: second-brain)")
+    p_skill_install.add_argument("--remote-repo", help="Optional private backup repo slug (auto-detected from origin)")
+    p_skill_install.add_argument("--home", help="Override home directory for skill installation")
+    p_skill_install.add_argument("--copy", action="store_true", help="Copy SKILL.md to each target instead of symlinking")
+    p_skill_install.add_argument("--check", action="store_true", help="Check whether installed skills match this vault")
+    p_skill_install.add_argument("--dry-run", action="store_true", help="Preview installation without writing files")
+    p_skill_install.add_argument("--force", action="store_true", help="Overwrite existing customized skills or links")
+    p_skill_install.add_argument("--json", action="store_true", help="Output JSON")
+    p_skill_install.set_defaults(func=cmd_skill_install)
 
     return parser
 

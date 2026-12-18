@@ -99,7 +99,7 @@ class NoteHelmCoreTests(unittest.TestCase):
         self.assertEqual(projects[0].total, 3)
 
         self.assertTrue(sync_start_here_progress(self.vault))
-        code, raw = self._run_cli("--vault", str(self.vault), "progress", "--json")
+        code, raw = self._run_cli("--vault", str(self.vault), "progress", "--write", "--json")
         self.assertEqual(code, 0)
         parsed = json.loads(raw)
         self.assertEqual(parsed[0]["done"], 1)

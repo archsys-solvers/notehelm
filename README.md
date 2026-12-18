@@ -23,6 +23,8 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
 
 ## Commands
 
+- **`notehelm status`**  
+  One-screen dashboard: vault health, git sync, inbox count, agent files, and progress bars for every project.
 - **`notehelm init [path]`**  
   Set up a vault with folders, templates, `.gitignore`, and agent files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
 - **`notehelm capture "text"`**  
@@ -37,6 +39,10 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
   Read checklists in `10 Projects/` and update the summary in `Start Here.md`.
 - **`notehelm backup [paths...]`**  
   Run `doctor`, preview `git status` and diff, commit and push only approved files, and verify local and remote commits match.
+- **`notehelm agents sync`**  
+  Keep `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `.cursor/rules/second-brain.mdc` synced without overwriting custom edits unless `--force` is passed.
+- **`notehelm skill install`**  
+  Install a machine-local `second-brain` skill into `~/.agents`, `~/.claude`, and `~/.codex` without putting local paths into Git.
 
 ## Install
 
@@ -70,6 +76,9 @@ PYTHONPATH=src python3 -m notehelm --help
 ## Examples
 
 ```bash
+# See everything at a glance
+notehelm --vault ~/SecondBrain status
+
 # Create a new vault
 notehelm init ~/SecondBrain --project "GPU Cluster Lab"
 
@@ -90,6 +99,12 @@ notehelm --vault ~/SecondBrain backup
 
 # Commit and push approved files (never force-pushes)
 notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
+
+# Sync vault agent files (AGENTS.md, CLAUDE.md, GEMINI.md, Cursor rules)
+notehelm --vault ~/SecondBrain agents sync --check
+
+# Install machine-local second-brain skill across ~/.agents, ~/.claude, ~/.codex
+notehelm --vault ~/SecondBrain skill install --dry-run
 ```
 
 ## Vault layout
