@@ -60,7 +60,43 @@ def _redact_secrets(text: str) -> str:
     return cleaned
 
 
+BADGE_LINK_RE = re.compile(r"\[!\[[^\]]*\]\([^)\n]*\)\]\([^)\n]*\)")
+IMAGE_MD_RE = re.compile(r"!\[[^\]]*\]\([^)\n]*\)")
+EXT_LINK_MD_RE = re.compile(r"\[([^\]]+)\]\((?:https?|mailto):[^)\s]+\)")
+HTML_TAG_RE = re.compile(r"<[^>]+>")
+CHECKBOX_LINE_RE = re.compile(r"^[-*]\s+\[[ xX]\]\s+")
+
+
+def _clean_excerpt_line(raw: str) -> str:
+    text = BADGE_LINK_RE.sub("", raw)
+    text = IMAGE_MD_RE.sub("", text)
+    text = HTML_TAG_RE.sub("", text)
+    text = EXT_LINK_MD_RE.sub(r"\1", text)
+    text = re.sub(r"\[\s*\]\([^)\n]*\)", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return _redact_secrets(text)
+
+
+def _truncate_clean(text: str, max_len: int) -> str:
+    if len(text) <= max_len:
+        return text
+    cut = text[: max_len - 3].rstrip()
+    # Avoid leaving an unclosed [[wiki-link]] or `code` token at the tail
+    open_wl = cut.rfind("[[")
+    if open_wl != -1 and "]]" not in cut[open_wl:]:
+        cut = cut[:open_wl].rstrip()
+    if cut.count("`") % 2 == 1:
+        last_tick = cut.rfind("`")
+        if last_tick > 0:
+            cut = cut[:last_tick].rstrip()
+    return (cut or text[: max_len - 3].rstrip()) + "..."
+
+
 def _first_excerpt(text: str, *, max_len: int = 180) -> str:
+    objective = _clean_excerpt_line(_field(text, "Objective"))
+    if objective:
+        return _truncate_clean(objective, max_len)
+
     in_code = False
     for raw_line in text.splitlines():
         line = raw_line.strip()
@@ -69,11 +105,17 @@ def _first_excerpt(text: str, *, max_len: int = 180) -> str:
             continue
         if in_code or not line:
             continue
-        if line.startswith("#") or line.startswith("**") or line.startswith("---"):
+        if (
+            line.startswith("#")
+            or line.startswith("**")
+            or line.startswith("---")
+            or line.startswith("|")
+            or CHECKBOX_LINE_RE.match(line)
+        ):
             continue
-        cleaned = _redact_secrets(line.lstrip("> -*").strip())
+        cleaned = _clean_excerpt_line(line.lstrip("> -*").strip())
         if cleaned:
-            return cleaned if len(cleaned) <= max_len else cleaned[: max_len - 3].rstrip() + "..."
+            return _truncate_clean(cleaned, max_len)
     return ""
 
 

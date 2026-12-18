@@ -66,6 +66,36 @@ class NoteHelmWebTests(unittest.TestCase):
         paths = [n["path"] for n in snap["notes"]]
         self.assertNotIn("Access-local.md", paths)
 
+    def test_excerpts_strip_markdown_badges_images_and_html_tags(self) -> None:
+        hub = self.vault / "10 Projects" / "Badge Hub.md"
+        hub.write_text(
+            "# Badge Hub\n\n"
+            "[![ci](https://img.shields.io/github/actions/workflow/status/org/repo/ci.yml?branch=main)](https://github.com/org/repo/actions) "
+            "[![py](https://img.shields.io/badge/python-3.10%2B-blue)](https://python.org)\n\n"
+            "**Objective:** Clean local CLI (`notehelm`) for [Obsidian](https://obsidian.md) vaults.\n"
+            "**Status:** active\n",
+            encoding="utf-8",
+        )
+        note = self.vault / "20 Learning" / "Visual Note.md"
+        note.write_text(
+            "# Visual Note\n\n"
+            "<div align=\"center\"><img src=\"assets/hero.svg\" alt=\"hero\"></div>\n\n"
+            "![diagram](assets/diagram.png)\n\n"
+            "Plain Markdown summary for [[Badge Hub]] with [docs](https://example.com/docs).\n",
+            encoding="utf-8",
+        )
+        snap = build_vault_snapshot(self.vault)
+        by_path = {n["id"]: n for n in snap["graph"]["nodes"]}
+        self.assertEqual(
+            by_path["10 Projects/Badge Hub.md"]["excerpt"],
+            "Clean local CLI (`notehelm`) for Obsidian vaults.",
+        )
+        self.assertNotIn("shields.io", by_path["10 Projects/Badge Hub.md"]["excerpt"])
+        self.assertEqual(
+            by_path["20 Learning/Visual Note.md"]["excerpt"],
+            "Plain Markdown summary for [[Badge Hub]] with docs.",
+        )
+
     def test_read_safe_note_resolves_backlinks_and_blocks_sensitive_or_escape_paths(self) -> None:
         note = read_safe_note(self.vault, "30 Decisions/Use Slurm.md")
         self.assertIsNotNone(note)

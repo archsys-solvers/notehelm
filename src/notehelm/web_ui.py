@@ -1927,11 +1927,16 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       const INLINE = /(`[^`]+`|\*\*[^*]+\*\*|\[\[[^\]|]+(?:\|[^\]]+)?\]\]|\[[^\]]+\]\(https?:[^)\s]+\))/g;
 
+      function stripBadgesAndHtml(raw) {
+        return String(raw || "")
+          .replace(/\[!\[[^\]]*\]\([^)\n]*\)\]\([^)\n]*\)/g, "")
+          .replace(/!\[[^\]]*\]\([^)\n]*\)/g, "")
+          .replace(/<[^>]+>/g, "")
+          .replace(/\[\s*\]\([^)\n]*\)/g, "");
+      }
+
       function appendInline(parent, raw) {
-        const text = String(raw || "")
-          .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-          .replace(/\[\s*\]\([^)]*\)/g, "")
-          .replace(/\s{2,}/g, " ");
+        const text = stripBadgesAndHtml(raw).replace(/\s{2,}/g, " ").trim();
         INLINE.lastIndex = 0;
         let last = 0;
         let m;
@@ -2066,8 +2071,10 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
             continue;
           }
           flush();
+          const cleanedLine = stripBadgesAndHtml(t).trim();
+          if (!cleanedLine) { i++; continue; }
           const p = el("p");
-          appendInline(p, t);
+          appendInline(p, cleanedLine);
           container.appendChild(p);
           i++;
         }
@@ -3275,7 +3282,11 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         box.appendChild(el("h2", "insp-title", cleanTitle(node.label)));
         box.appendChild(el("p", "insp-sub", node.missing ? "Missing target note" : node.path));
-        if (node.excerpt) box.appendChild(el("p", "insp-excerpt", node.excerpt));
+        if (node.excerpt) {
+          const ex = el("p", "insp-excerpt");
+          appendInline(ex, node.excerpt);
+          box.appendChild(ex);
+        }
 
         const actions = el("div", "insp-actions");
         if (!node.missing && node.path) actions.appendChild(btn("btn primary", "Open note", () => openNote(node.path)));
@@ -3474,7 +3485,11 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
           const head = el("div", "tl-head");
           head.appendChild(btn("row-link", d.title, () => openNote(d.path)));
           bodyEl.appendChild(head);
-          if (d.excerpt) bodyEl.appendChild(el("p", "tl-excerpt", d.excerpt));
+          if (d.excerpt) {
+            const ex = el("p", "tl-excerpt");
+            appendInline(ex, d.excerpt);
+            bodyEl.appendChild(ex);
+          }
           const meta = el("div", "tl-meta");
           const tag = el("span", "tag");
           tag.appendChild(el("span", "dot " + statusDot(d.status)));
@@ -3499,7 +3514,11 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         head.appendChild(btn("row-link", n.title, () => openNote(n.path)));
         head.appendChild(el("span", "mini-meta", metaText));
         li.appendChild(head);
-        if (n.excerpt) li.appendChild(el("p", "note-excerpt", n.excerpt));
+        if (n.excerpt) {
+          const ex = el("p", "note-excerpt");
+          appendInline(ex, n.excerpt);
+          li.appendChild(ex);
+        }
         return li;
       }
 
