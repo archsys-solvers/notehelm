@@ -66,10 +66,10 @@ notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Proj
 ```
 
 <details>
-<summary>See all CLI commands (<code>notehelm --help</code>)</summary>
+<summary>See CLI commands and live <code>notehelm status</code> output</summary>
 
 <p align="center">
-  <img src="assets/notehelm-cli.png" alt="NoteHelm CLI help output">
+  <img src="assets/notehelm-cli.png" alt="NoteHelm CLI help and live status dashboard">
 </p>
 
 </details>
