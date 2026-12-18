@@ -301,6 +301,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         port=args.port,
         open_browser=args.open,
         check_remote=args.check_remote,
+        export_dir=Path(args.export) if args.export else None,
+        demo=args.demo,
     )
 
 
@@ -411,11 +413,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.add_argument("--json", action="store_true", help="Output JSON")
     p_status.set_defaults(func=cmd_status)
 
-    p_serve = sub.add_parser("serve", help="Run local read-only web dashboard for this vault")
+    p_serve = sub.add_parser("serve", help="Run local read-only web dashboard or export a static site")
     p_serve.add_argument("--host", default="127.0.0.1", help="Host address to bind (default: 127.0.0.1)")
     p_serve.add_argument("--port", type=int, default=8787, help="Port to listen on (default: 8787)")
     p_serve.add_argument("--open", action="store_true", help="Open the dashboard in your default browser")
     p_serve.add_argument("--check-remote", action="store_true", help="Also verify GitHub remote visibility via gh CLI")
+    p_serve.add_argument("--export", metavar="DIR", help="Export a self-contained static HTML site into DIR")
+    p_serve.add_argument("--demo", action="store_true", help="Use a built-in sample vault (safe for public demos)")
     p_serve.set_defaults(func=cmd_serve)
 
     p_mcp = sub.add_parser("mcp", help="Run a local MCP server on stdio so AI agents can use the vault safely")

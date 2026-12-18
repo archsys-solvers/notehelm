@@ -125,6 +125,33 @@ class NoteHelmWebTests(unittest.TestCase):
         self.assertNotIn(fake_tok, json.dumps(snap))
         self.assertEqual(snap["agents"]["mode"], "check")
 
+    def test_static_export_and_demo_vault_are_self_contained_and_safe(self) -> None:
+        # 1. Built-in demo export via CLI
+        demo_out = self.vault.parent / "demo_site"
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["serve", "--demo", "--export", str(demo_out)])
+        self.assertEqual(code, 0)
+        self.assertIn("Exported static NoteHelm dashboard", buf.getvalue())
+        index_html = (demo_out / "index.html").read_text(encoding="utf-8")
+        self.assertTrue((demo_out / ".nojekyll").is_file())
+        self.assertIn("window.__NOTEHELM_STATIC__", index_html)
+        self.assertIn("Home Lab Cluster", index_html)
+        self.assertIn("Use plain Markdown over a database", index_html)
+        self.assertNotIn("Fresh-session prompt", index_html)
+
+        # 2. Vault export redacts secrets in note bodies and never exports Access-local.md
+        fake_tok = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        (self.vault / "00 Inbox" / "Leak.md").write_text(f"token={fake_tok}\n", encoding="utf-8")
+        vault_out = self.vault.parent / "vault_site"
+        with redirect_stdout(io.StringIO()):
+            code2 = main(["--vault", str(self.vault), "serve", "--export", str(vault_out)])
+        self.assertEqual(code2, 0)
+        exported = (vault_out / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn(fake_tok, exported)
+        self.assertNotIn("Fresh-session prompt", exported)
+        self.assertNotIn('"path": "Access-local.md"', exported)
+
 
 if __name__ == "__main__":
     unittest.main()
