@@ -566,6 +566,201 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       font-size: 14px;
     }
 
+    /* Knowledge graph */
+    .graph-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .graph-toolbar {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      min-height: 28px;
+      padding: 4px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .chip[aria-pressed="true"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--surface);
+    }
+
+    .graph-stage {
+      width: 100%;
+      height: 500px;
+      display: block;
+      background: var(--surface);
+      cursor: grab;
+      user-select: none;
+    }
+
+    .graph-stage.dragging { cursor: grabbing; }
+
+    .graph-edge {
+      stroke: rgba(20, 20, 19, 0.16);
+      stroke-width: 1.4;
+      transition: stroke 120ms var(--ease), opacity 120ms var(--ease);
+    }
+
+    .graph-edge.broken {
+      stroke: var(--err);
+      stroke-dasharray: 4 4;
+    }
+
+    .graph-edge.active {
+      stroke: var(--accent);
+      stroke-width: 2.2;
+      opacity: 1;
+    }
+
+    .graph-edge.dim { opacity: 0.16; }
+
+    .graph-node { cursor: pointer; }
+    .graph-node.dim { opacity: 0.25; }
+
+    .graph-label {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      fill: var(--ink-secondary);
+      pointer-events: none;
+    }
+
+    .graph-node.selected .graph-label {
+      fill: var(--ink);
+      font-weight: 600;
+    }
+
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .inspector-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .inspector-sub {
+      margin: 0;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+      word-break: break-word;
+    }
+
+    .inspector-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inspector-label {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .inspector-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .graph-table-wrap {
+      margin-top: 16px;
+    }
+
+    /* Doctor panel */
+    .doctor-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .doctor-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .doctor-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .check-list {
+      list-style: none;
+      margin: 0;
+      padding: 12px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .check-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      text-align: right;
+    }
+
+    .check-val.ok { color: var(--ok); }
+    .check-val.err { color: var(--err); }
+    .check-val.warn { color: var(--warn); }
+
     /* Native modal dialog for reading notes */
     dialog.note-dialog {
       width: min(760px, calc(100vw - 32px));
@@ -711,6 +906,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       .sidebar-foot { display: none; }
       .main { padding: 20px 16px 40px; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .graph-grid, .doctor-grid { grid-template-columns: 1fr; }
       .search-input { width: 180px; }
     }
 
@@ -767,6 +963,20 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
               <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13l2.5-8h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/><path d="M3 13h5l2 3h4l2-3h5"/></svg>
               <span>Inbox</span>
               <span class="nav-count" id="count-inbox">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-btn" data-view="graph">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 8.2L10.7 15.8M15.8 7.5L13.2 15.8M8.5 6.8L15.5 6.2"/></svg>
+              <span>Graph</span>
+              <span class="nav-count" id="count-graph">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-btn" data-view="doctor">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12l2 2 3.5-4"/></svg>
+              <span>Doctor</span>
+              <span class="nav-count" id="count-doctor">ok</span>
             </button>
           </li>
           <li>
@@ -870,6 +1080,89 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       </section>
 
+      <section class="view" id="view-graph" hidden>
+        <div class="graph-grid">
+          <div class="panel">
+            <div class="graph-toolbar">
+              <div class="filter-row" id="graph-filters" role="group" aria-label="Filter graph folders"></div>
+              <div class="controls">
+                <button type="button" class="btn" id="graph-zoom-out" aria-label="Zoom out">-</button>
+                <button type="button" class="btn" id="graph-reset">Reset</button>
+                <button type="button" class="btn" id="graph-zoom-in" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <svg id="graph-svg" class="graph-stage" viewBox="0 0 880 500" role="img" aria-label="Interactive wiki-link knowledge graph"></svg>
+          </div>
+          <aside class="inspector" aria-label="Selected note details">
+            <h2 class="inspector-title" id="insp-title">Select a node</h2>
+            <p class="inspector-sub" id="insp-path">Click any circle in the graph to see its links or open the note</p>
+            <div id="insp-actions"></div>
+            <div class="inspector-group" id="insp-out" hidden>
+              <p class="inspector-label">Links to</p>
+              <div class="inspector-links" id="insp-out-list"></div>
+            </div>
+            <div class="inspector-group" id="insp-in" hidden>
+              <p class="inspector-label">Linked from</p>
+              <div class="inspector-links" id="insp-in-list"></div>
+            </div>
+          </aside>
+        </div>
+        <div class="panel graph-table-wrap">
+          <div class="panel-head">
+            <h2 class="panel-title">Most connected notes</h2>
+            <span class="panel-meta" id="graph-meta"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption class="visually-hidden">Wiki-link connections by note</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Note</th>
+                  <th scope="col">Folder</th>
+                  <th scope="col">Links out</th>
+                  <th scope="col">Backlinks</th>
+                </tr>
+              </thead>
+              <tbody id="graph-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-doctor" hidden>
+        <div class="doctor-banner" id="doctor-banner"></div>
+        <div class="doctor-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Wiki-links</h2>
+              <span class="panel-meta" id="doc-links-meta"></span>
+            </div>
+            <ul class="check-list" id="doc-links-list"></ul>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Secret scan</h2>
+              <span class="panel-meta" id="doc-secrets-meta"></span>
+            </div>
+            <ul class="check-list" id="doc-secrets-list"></ul>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Git and backup safety</h2>
+              <span class="panel-meta" id="doc-git-meta"></span>
+            </div>
+            <ul class="check-list" id="doc-git-list"></ul>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Agent instruction files</h2>
+              <span class="panel-meta" id="doc-agents-meta"></span>
+            </div>
+            <ul class="check-list" id="doc-agents-list"></ul>
+          </div>
+        </div>
+      </section>
+
       <section class="view" id="view-notes" hidden>
         <div class="panel">
           <div class="panel-head">
@@ -902,13 +1195,28 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         view: "projects",
         query: "",
         staticMode: Boolean(window.__NOTEHELM_STATIC__),
+        graphFolder: "All",
+        graphSelected: null,
+        graphZoom: 1,
+        graphPan: { x: 0, y: 0 },
+        graphPos: new Map(),
       };
 
       const VIEW_META = {
         projects: { title: "Projects", sub: "Active hubs and milestone progress across 10 Projects/" },
         decisions: { title: "Decisions", sub: "Recorded choices, dates, and status from 30 Decisions/" },
         inbox: { title: "Inbox", sub: "Quick captures waiting to be sorted in 00 Inbox/" },
+        graph: { title: "Knowledge graph", sub: "Wiki-link map across your vault (drag nodes or click to inspect)" },
+        doctor: { title: "Vault doctor", sub: "Broken links, secret scan, .gitignore safety, and agent sync" },
         notes: { title: "All notes", sub: "Plain Markdown notes across your vault" },
+      };
+
+      const FOLDER_COLORS = {
+        Projects: "#1e56c5",
+        Decisions: "#0f766e",
+        Runbooks: "#b45309",
+        Inbox: "#52524e",
+        Missing: "#b91c1c",
       };
 
       const dialog = document.getElementById("note-dialog");
@@ -1095,6 +1403,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         document.getElementById("count-projects").textContent = String(s.project_count);
         document.getElementById("count-decisions").textContent = String(s.decision_count);
         document.getElementById("count-inbox").textContent = String(s.inbox_count);
+        document.getElementById("count-graph").textContent = String(s.edge_count || 0);
+        document.getElementById("count-doctor").textContent = s.healthy ? "ok" : "!";
         document.getElementById("count-notes").textContent = String(s.note_count);
 
         document.getElementById("stat-notes").textContent = String(s.note_count);
@@ -1245,12 +1555,398 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
       }
 
+      function computeGraphLayout(nodes, edges) {
+        const W = 880, H = 500, cx = W / 2, cy = H / 2;
+        const pos = new Map();
+        const vel = new Map();
+        const count = Math.max(1, nodes.length);
+        nodes.forEach((n, idx) => {
+          const angle = (idx / count) * Math.PI * 2;
+          const radius = Math.min(W, H) * (n.folder === "Projects" ? 0.22 : 0.36);
+          pos.set(n.id, { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius });
+          vel.set(n.id, { x: 0, y: 0 });
+        });
+
+        const iterations = Math.min(110, Math.max(40, 220 - count));
+        for (let step = 0; step < iterations; step++) {
+          for (let i = 0; i < nodes.length; i++) {
+            const a = pos.get(nodes[i].id);
+            const va = vel.get(nodes[i].id);
+            for (let j = i + 1; j < nodes.length; j++) {
+              const b = pos.get(nodes[j].id);
+              const vb = vel.get(nodes[j].id);
+              let dx = a.x - b.x;
+              let dy = a.y - b.y;
+              const distSq = dx * dx + dy * dy + 0.01;
+              const dist = Math.sqrt(distSq);
+              const force = 2600 / distSq;
+              const fx = (dx / dist) * force;
+              const fy = (dy / dist) * force;
+              va.x += fx; va.y += fy;
+              vb.x -= fx; vb.y -= fy;
+            }
+          }
+          for (const e of edges) {
+            const a = pos.get(e.source);
+            const b = pos.get(e.target);
+            if (!a || !b) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const targetLen = 115;
+            const pull = (dist - targetLen) * 0.035;
+            const fx = (dx / dist) * pull;
+            const fy = (dy / dist) * pull;
+            vel.get(e.source).x += fx; vel.get(e.source).y += fy;
+            vel.get(e.target).x -= fx; vel.get(e.target).y -= fy;
+          }
+          for (const n of nodes) {
+            const p = pos.get(n.id);
+            const v = vel.get(n.id);
+            v.x = (v.x + (cx - p.x) * 0.015) * 0.78;
+            v.y = (v.y + (cy - p.y) * 0.015) * 0.78;
+            p.x = Math.max(54, Math.min(W - 54, p.x + v.x));
+            p.y = Math.max(40, Math.min(H - 40, p.y + v.y));
+          }
+        }
+        return pos;
+      }
+
+      function renderInspector(snap, nodeId) {
+        const graph = snap.graph || { nodes: [], edges: [] };
+        const node = graph.nodes.find((n) => n.id === nodeId);
+        const titleEl = document.getElementById("insp-title");
+        const pathEl = document.getElementById("insp-path");
+        const actEl = document.getElementById("insp-actions");
+        const outBox = document.getElementById("insp-out");
+        const inBox = document.getElementById("insp-in");
+        const outList = document.getElementById("insp-out-list");
+        const inList = document.getElementById("insp-in-list");
+        clear(actEl); clear(outList); clear(inList);
+
+        if (!node) {
+          titleEl.textContent = "Select a node";
+          pathEl.textContent = "Click any circle in the graph to inspect links or open the note";
+          outBox.hidden = true;
+          inBox.hidden = true;
+          return;
+        }
+
+        titleEl.textContent = node.label;
+        pathEl.textContent = node.missing ? "Missing wiki-link target" : node.path;
+
+        if (!node.missing && node.path) {
+          const openBtn = el("button", "btn", "Open note");
+          openBtn.type = "button";
+          openBtn.addEventListener("click", () => openNote(node.path));
+          actEl.appendChild(openBtn);
+        }
+
+        const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+        const outgoing = graph.edges.filter((e) => e.source === node.id).map((e) => byId.get(e.target)).filter(Boolean);
+        const incoming = graph.edges.filter((e) => e.target === node.id).map((e) => byId.get(e.source)).filter(Boolean);
+
+        outBox.hidden = outgoing.length === 0;
+        for (const t of outgoing) {
+          const b = el("button", "wikilink-btn", t.label);
+          b.type = "button";
+          b.addEventListener("click", () => {
+            state.graphSelected = t.id;
+            renderGraph(snap);
+          });
+          outList.appendChild(b);
+        }
+
+        inBox.hidden = incoming.length === 0;
+        for (const s of incoming) {
+          const b = el("button", "wikilink-btn", s.label);
+          b.type = "button";
+          b.addEventListener("click", () => {
+            state.graphSelected = s.id;
+            renderGraph(snap);
+          });
+          inList.appendChild(b);
+        }
+      }
+
+      function renderGraph(snap) {
+        const graph = snap.graph || { nodes: [], edges: [] };
+        const svg = document.getElementById("graph-svg");
+        const filterBox = document.getElementById("graph-filters");
+        const tableBody = document.getElementById("graph-table-body");
+        clear(svg); clear(filterBox); clear(tableBody);
+
+        const folders = ["All", ...Array.from(new Set(graph.nodes.map((n) => n.folder)))];
+        for (const folder of folders) {
+          const chip = el("button", "chip", folder);
+          chip.type = "button";
+          chip.setAttribute("aria-pressed", String(state.graphFolder === folder));
+          chip.addEventListener("click", () => {
+            state.graphFolder = folder;
+            renderGraph(snap);
+          });
+          filterBox.appendChild(chip);
+        }
+
+        const visibleNodes = graph.nodes.filter((n) => {
+          if (state.graphFolder !== "All" && n.folder !== state.graphFolder) return false;
+          return matchesQuery([n.label, n.path || "", n.folder]);
+        });
+        const visibleIds = new Set(visibleNodes.map((n) => n.id));
+        const visibleEdges = graph.edges.filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target));
+
+        document.getElementById("graph-meta").textContent =
+          visibleNodes.length + " nodes · " + visibleEdges.length + " links";
+
+        if (!state.graphPos.size && graph.nodes.length) {
+          state.graphPos = computeGraphLayout(graph.nodes, graph.edges);
+        }
+
+        const NS = "http://www.w3.org/2000/svg";
+        const root = document.createElementNS(NS, "g");
+        root.setAttribute(
+          "transform",
+          "translate(" + state.graphPan.x + " " + state.graphPan.y + ") scale(" + state.graphZoom + ")"
+        );
+        svg.appendChild(root);
+
+        const neighborSet = new Set();
+        if (state.graphSelected) {
+          neighborSet.add(state.graphSelected);
+          for (const e of visibleEdges) {
+            if (e.source === state.graphSelected) neighborSet.add(e.target);
+            if (e.target === state.graphSelected) neighborSet.add(e.source);
+          }
+        }
+
+        const edgeLines = [];
+        for (const e of visibleEdges) {
+          const p1 = state.graphPos.get(e.source);
+          const p2 = state.graphPos.get(e.target);
+          if (!p1 || !p2) continue;
+          const line = document.createElementNS(NS, "line");
+          line.setAttribute("x1", p1.x.toFixed(1));
+          line.setAttribute("y1", p1.y.toFixed(1));
+          line.setAttribute("x2", p2.x.toFixed(1));
+          line.setAttribute("y2", p2.y.toFixed(1));
+          let cls = "graph-edge" + (e.broken ? " broken" : "");
+          if (state.graphSelected) {
+            cls += (e.source === state.graphSelected || e.target === state.graphSelected) ? " active" : " dim";
+          }
+          line.setAttribute("class", cls);
+          root.appendChild(line);
+          edgeLines.push({ edge: e, el: line });
+        }
+
+        for (const n of visibleNodes) {
+          const p = state.graphPos.get(n.id) || { x: 440, y: 250 };
+          const g = document.createElementNS(NS, "g");
+          let gCls = "graph-node";
+          if (state.graphSelected === n.id) gCls += " selected";
+          else if (state.graphSelected && !neighborSet.has(n.id)) gCls += " dim";
+          g.setAttribute("class", gCls);
+          g.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
+
+          const deg = n.in_degree + n.out_degree;
+          const r = Math.max(7, Math.min(16, 7 + deg * 1.4));
+          const color = FOLDER_COLORS[n.folder] || "#27272a";
+
+          const circle = document.createElementNS(NS, "circle");
+          circle.setAttribute("r", r.toFixed(1));
+          circle.setAttribute("fill", n.missing ? "#ffffff" : color);
+          circle.setAttribute("stroke", n.missing ? "#b91c1c" : "#ffffff");
+          circle.setAttribute("stroke-width", n.missing ? "2" : "2.2");
+          if (n.missing) circle.setAttribute("stroke-dasharray", "3 2");
+          g.appendChild(circle);
+
+          const txt = document.createElementNS(NS, "text");
+          txt.setAttribute("x", String(r + 6));
+          txt.setAttribute("y", "4");
+          txt.setAttribute("class", "graph-label");
+          txt.textContent = n.label.length > 26 ? n.label.slice(0, 24) + "..." : n.label;
+          g.appendChild(txt);
+
+          let dragged = false;
+          g.addEventListener("pointerdown", (ev) => {
+            ev.stopPropagation();
+            dragged = false;
+            const startX = ev.clientX;
+            const startY = ev.clientY;
+            const origX = p.x;
+            const origY = p.y;
+            const rect = svg.getBoundingClientRect();
+            const scaleX = (880 / rect.width) / state.graphZoom;
+            const scaleY = (500 / rect.height) / state.graphZoom;
+
+            function onMove(mv) {
+              const dx = (mv.clientX - startX) * scaleX;
+              const dy = (mv.clientY - startY) * scaleY;
+              if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragged = true;
+              p.x = origX + dx;
+              p.y = origY + dy;
+              g.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
+              for (const item of edgeLines) {
+                if (item.edge.source === n.id) {
+                  item.el.setAttribute("x1", p.x.toFixed(1));
+                  item.el.setAttribute("y1", p.y.toFixed(1));
+                }
+                if (item.edge.target === n.id) {
+                  item.el.setAttribute("x2", p.x.toFixed(1));
+                  item.el.setAttribute("y2", p.y.toFixed(1));
+                }
+              }
+            }
+            function onUp() {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              if (!dragged) {
+                state.graphSelected = state.graphSelected === n.id ? null : n.id;
+                renderGraph(snap);
+              }
+            }
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          });
+
+          root.appendChild(g);
+        }
+
+        renderInspector(snap, state.graphSelected);
+
+        // Accessible tabular summary of connected notes
+        const topNodes = visibleNodes.slice(0, 12);
+        if (!topNodes.length) {
+          const tr = el("tr");
+          const td = el("td", "empty", "No matching nodes");
+          td.colSpan = 4;
+          tr.appendChild(td);
+          tableBody.appendChild(tr);
+        } else {
+          for (const n of topNodes) {
+            const tr = el("tr");
+            const tdName = el("td");
+            const btn = el("button", "row-link", n.label);
+            btn.type = "button";
+            btn.addEventListener("click", () => (n.path ? openNote(n.path) : null));
+            tdName.appendChild(btn);
+            tr.appendChild(tdName);
+            tr.appendChild(el("td", "", n.folder));
+            tr.appendChild(el("td", "item-meta", String(n.out_degree)));
+            tr.appendChild(el("td", "item-meta", String(n.in_degree)));
+            tableBody.appendChild(tr);
+          }
+        }
+      }
+
+      function renderDoctor(snap) {
+        const doc = snap.doctor || { ok: true, broken_links: [], secret_findings: [], missing_ignores: [], tracked_sensitive: [], warnings: [] };
+        const agents = snap.agents || { items: [] };
+        const s = snap.summary;
+
+        const banner = document.getElementById("doctor-banner");
+        clear(banner);
+        const left = el("div", "doctor-status");
+        left.appendChild(el("span", "dot " + (doc.ok ? "ok" : "err")));
+        left.appendChild(el("span", "", doc.ok ? "Vault healthy" : "Issues need attention"));
+        banner.appendChild(left);
+        banner.appendChild(el("span", "item-meta", doc.note_count + " notes scanned · " + snap.generated_at));
+
+        // 1. Broken wiki-links
+        const linksList = document.getElementById("doc-links-list");
+        clear(linksList);
+        document.getElementById("doc-links-meta").textContent = doc.broken_links.length + " broken";
+        if (!doc.broken_links.length) {
+          const li = el("li", "check-row");
+          li.appendChild(el("span", "", "All wiki-links resolve cleanly"));
+          li.appendChild(el("span", "check-val ok", "ok"));
+          linksList.appendChild(li);
+        } else {
+          for (const b of doc.broken_links) {
+            const li = el("li", "check-row");
+            const btn = el("button", "row-link", b.path);
+            btn.type = "button";
+            btn.addEventListener("click", () => openNote(b.path));
+            li.appendChild(btn);
+            li.appendChild(el("span", "check-val err", "[[" + b.target + "]]"));
+            linksList.appendChild(li);
+          }
+        }
+
+        // 2. Secret scan
+        const secList = document.getElementById("doc-secrets-list");
+        clear(secList);
+        document.getElementById("doc-secrets-meta").textContent = doc.secret_findings.length ? doc.secret_findings.length + " found" : "clean";
+        if (!doc.secret_findings.length) {
+          const li = el("li", "check-row");
+          li.appendChild(el("span", "", "No leaked tokens, keys, or passwords found"));
+          li.appendChild(el("span", "check-val ok", "clean"));
+          secList.appendChild(li);
+        } else {
+          for (const f of doc.secret_findings) {
+            const li = el("li", "check-row");
+            li.appendChild(el("span", "", f.path + ":" + f.line + " (" + f.kind + ")"));
+            li.appendChild(el("span", "check-val err", f.redacted));
+            secList.appendChild(li);
+          }
+        }
+
+        // 3. Git & backup safety
+        const gitList = document.getElementById("doc-git-list");
+        clear(gitList);
+        document.getElementById("doc-git-meta").textContent = s.branch ? s.branch + " @ " + (s.head || "init") : "no git";
+        const gitRows = [
+          [".gitignore rules", doc.missing_ignores.length ? "missing: " + doc.missing_ignores.join(", ") : "present", doc.missing_ignores.length ? "err" : "ok"],
+          ["Tracked sensitive files", doc.tracked_sensitive.length ? doc.tracked_sensitive.join(", ") : "none", doc.tracked_sensitive.length ? "err" : "ok"],
+          ["Working tree", s.uncommitted ? s.uncommitted + " uncommitted" : "clean", s.uncommitted ? "warn" : "ok"],
+        ];
+        if (doc.remote_repo) {
+          const vis = doc.remote_visibility || "unverified";
+          gitRows.push(["GitHub remote (" + doc.remote_repo + ")", vis, vis === "PRIVATE" ? "ok" : "err"]);
+        }
+        for (const [label, val, cls] of gitRows) {
+          const li = el("li", "check-row");
+          li.appendChild(el("span", "", label));
+          li.appendChild(el("span", "check-val " + cls, val));
+          gitList.appendChild(li);
+        }
+
+        // 4. Agent instruction files
+        const agList = document.getElementById("doc-agents-list");
+        clear(agList);
+        document.getElementById("doc-agents-meta").textContent = s.agents_in_sync + "/" + s.agents_total + " synced";
+        for (const item of agents.items || []) {
+          const li = el("li", "check-row");
+          li.appendChild(el("span", "", item.path));
+          const cls = item.action === "in_sync" ? "ok" : "warn";
+          li.appendChild(el("span", "check-val " + cls, item.action.replace("_", " ")));
+          agList.appendChild(li);
+        }
+      }
+
+      document.getElementById("graph-zoom-in").addEventListener("click", () => {
+        state.graphZoom = Math.min(2.4, state.graphZoom * 1.2);
+        if (state.snapshot) renderGraph(state.snapshot);
+      });
+      document.getElementById("graph-zoom-out").addEventListener("click", () => {
+        state.graphZoom = Math.max(0.5, state.graphZoom / 1.2);
+        if (state.snapshot) renderGraph(state.snapshot);
+      });
+      document.getElementById("graph-reset").addEventListener("click", () => {
+        state.graphZoom = 1;
+        state.graphPan = { x: 0, y: 0 };
+        state.graphSelected = null;
+        state.graphPos = new Map();
+        if (state.snapshot) renderGraph(state.snapshot);
+      });
+
       function renderActiveView() {
         if (!state.snapshot) return;
         renderSummary(state.snapshot);
         renderProjects(state.snapshot);
         renderDecisions(state.snapshot);
         renderInbox(state.snapshot);
+        renderGraph(state.snapshot);
+        renderDoctor(state.snapshot);
         renderAllNotes(state.snapshot);
       }
 
@@ -1289,6 +1985,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         const res = await fetch("/api/vault");
         state.snapshot = await res.json();
+        state.graphPos = new Map();
         renderActiveView();
       }
 

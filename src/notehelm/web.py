@@ -14,7 +14,8 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__
-from .doctor import is_sensitive_path
+from .agents import sync_agent_files
+from .doctor import SECRET_PATTERNS, _redact, is_sensitive_path, run_doctor
 from .progress import scan_projects
 from .status import collect_status
 from .vault import (
@@ -38,6 +39,13 @@ def _field(text: str, name: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _redact_secrets(text: str) -> str:
+    cleaned = text
+    for _, pattern in SECRET_PATTERNS:
+        cleaned = pattern.sub(lambda m: _redact(m.group(0)), cleaned)
+    return cleaned
+
+
 def _first_excerpt(text: str, *, max_len: int = 180) -> str:
     in_code = False
     for raw_line in text.splitlines():
@@ -49,7 +57,7 @@ def _first_excerpt(text: str, *, max_len: int = 180) -> str:
             continue
         if line.startswith("#") or line.startswith("**") or line.startswith("---"):
             continue
-        cleaned = line.lstrip("> -*").strip()
+        cleaned = _redact_secrets(line.lstrip("> -*").strip())
         if cleaned:
             return cleaned if len(cleaned) <= max_len else cleaned[: max_len - 3].rstrip() + "..."
     return ""
@@ -259,14 +267,87 @@ def _scan_notes_catalog(vault: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def build_vault_graph(vault: Path) -> dict[str, Any]:
+    """Build wiki-link graph nodes and edges across safe Markdown notes."""
+    files = _safe_note_files(vault)
+    template_stems = {
+        p.stem.casefold()
+        for p in iter_markdown_files(vault, include_templates=True)
+        if "Templates" in p.relative_to(vault).parts
+    }
+    stem_to_rel: dict[str, str] = {}
+    nodes_by_id: dict[str, dict[str, Any]] = {}
+
+    for path in files:
+        rel = path.relative_to(vault).as_posix()
+        stem_to_rel.setdefault(path.stem.casefold(), rel)
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        nodes_by_id[rel] = {
+            "id": rel,
+            "label": extract_title(path, text).removeprefix("Decision:").removeprefix("Runbook:").strip() or path.stem,
+            "path": rel,
+            "folder": _folder_group(rel),
+            "in_degree": 0,
+            "out_degree": 0,
+            "missing": False,
+        }
+
+    edges: list[dict[str, Any]] = []
+    seen_edges: set[tuple[str, str]] = set()
+
+    for path in files:
+        src = path.relative_to(vault).as_posix()
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for raw_target in extract_wikilinks(text):
+            key = raw_target.casefold()
+            dst = stem_to_rel.get(key)
+            broken = False
+            if dst is None:
+                if key in template_stems:
+                    continue
+                broken = True
+                dst = f"missing:{key}"
+                if dst not in nodes_by_id:
+                    nodes_by_id[dst] = {
+                        "id": dst,
+                        "label": raw_target,
+                        "path": None,
+                        "folder": "Missing",
+                        "in_degree": 0,
+                        "out_degree": 0,
+                        "missing": True,
+                    }
+            if dst == src or (src, dst) in seen_edges:
+                continue
+            seen_edges.add((src, dst))
+            nodes_by_id[src]["out_degree"] += 1
+            nodes_by_id[dst]["in_degree"] += 1
+            edges.append({"source": src, "target": dst, "broken": broken})
+
+    nodes = sorted(
+        nodes_by_id.values(),
+        key=lambda n: (n["missing"], -(n["in_degree"] + n["out_degree"]), str(n["label"]).lower()),
+    )
+    return {"nodes": nodes, "edges": edges}
+
+
 def build_vault_snapshot(vault: Path, *, check_remote: bool = False) -> dict[str, Any]:
     """Build a read-only JSON snapshot of the vault for the local web dashboard."""
     vault = vault.expanduser().resolve()
     status = collect_status(vault, check_remote=check_remote)
+    doctor = run_doctor(vault, check_remote=check_remote)
+    agents = sync_agent_files(vault, check=True)
     projects = [p.to_dict() for p in scan_projects(vault)]
     decisions = _scan_decisions(vault)
     inbox = _scan_inbox(vault)
     notes = _scan_notes_catalog(vault)
+    graph = build_vault_graph(vault)
 
     done_total = sum(int(p["done"]) for p in projects)
     all_total = sum(int(p["total"]) for p in projects)
@@ -280,13 +361,17 @@ def build_vault_snapshot(vault: Path, *, check_remote: bool = False) -> dict[str
             "project_count": len(projects),
             "decision_count": len(decisions),
             "inbox_count": len(inbox),
+            "edge_count": len(graph["edges"]),
             "milestones_done": done_total,
             "milestones_total": all_total,
-            "healthy": status.healthy,
-            "broken_links": status.broken_links,
-            "secret_findings": status.secret_findings,
+            "healthy": doctor.ok,
+            "broken_links": len(doctor.broken_links),
+            "secret_findings": len(doctor.secret_findings),
             "branch": status.branch,
             "head": status.head,
+            "upstream": status.upstream,
+            "ahead": status.ahead,
+            "behind": status.behind,
             "uncommitted": status.uncommitted,
             "agents_in_sync": status.agents_in_sync,
             "agents_total": status.agents_total,
@@ -295,6 +380,9 @@ def build_vault_snapshot(vault: Path, *, check_remote: bool = False) -> dict[str
         "decisions": decisions,
         "inbox": inbox,
         "notes": notes,
+        "graph": graph,
+        "doctor": doctor.to_dict(),
+        "agents": agents.to_dict(),
     }
 
 

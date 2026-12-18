@@ -14,7 +14,7 @@ from urllib.parse import quote
 from urllib.request import ProxyHandler, build_opener
 
 from notehelm.cli import main
-from notehelm.web import build_vault_snapshot, create_server, read_safe_note
+from notehelm.web import build_vault_graph, build_vault_snapshot, create_server, read_safe_note
 
 
 class NoteHelmWebTests(unittest.TestCase):
@@ -101,6 +101,29 @@ class NoteHelmWebTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+    def test_graph_captures_valid_and_broken_wikilinks_and_doctor_redacts_secrets(self) -> None:
+        bad = self.vault / "00 Inbox" / "Broken.md"
+        fake_tok = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        bad.write_text(f"Links to [[Ghost Target]] and {fake_tok}\n", encoding="utf-8")
+
+        graph = build_vault_graph(self.vault)
+        node_ids = {n["id"]: n for n in graph["nodes"]}
+        self.assertIn("10 Projects/Cluster Alpha.md", node_ids)
+        self.assertIn("30 Decisions/Use Slurm.md", node_ids)
+        self.assertIn("missing:ghost target", node_ids)
+        self.assertTrue(node_ids["missing:ghost target"]["missing"])
+
+        edge_pairs = {(e["source"], e["target"], e["broken"]) for e in graph["edges"]}
+        self.assertIn(("10 Projects/Cluster Alpha.md", "30 Decisions/Use Slurm.md", False), edge_pairs)
+        self.assertIn(("00 Inbox/Broken.md", "missing:ghost target", True), edge_pairs)
+
+        snap = build_vault_snapshot(self.vault)
+        self.assertFalse(snap["doctor"]["ok"])
+        self.assertEqual(len(snap["doctor"]["broken_links"]), 1)
+        self.assertEqual(len(snap["doctor"]["secret_findings"]), 1)
+        self.assertNotIn(fake_tok, json.dumps(snap))
+        self.assertEqual(snap["agents"]["mode"], "check")
 
 
 if __name__ == "__main__":
