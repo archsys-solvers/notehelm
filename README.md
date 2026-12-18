@@ -12,6 +12,7 @@
     <a href="#commands">Commands</a> ·
     <a href="#install">Install</a> ·
     <a href="#examples">Examples</a> ·
+    <a href="#use-it-from-your-ai-agent-mcp">MCP</a> ·
     <a href="#vault-layout">Vault layout</a> ·
     <a href="#requirements">Requirements</a>
   </p>
@@ -43,6 +44,8 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
   Keep `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `.cursor/rules/second-brain.mdc` synced without overwriting custom edits unless `--force` is passed.
 - **`notehelm skill install`**  
   Install a machine-local `second-brain` skill into `~/.agents`, `~/.claude`, and `~/.codex` without putting local paths into Git.
+- **`notehelm mcp`**  
+  Run a local MCP server so Claude Code, Codex, Cursor, Gemini CLI, Antigravity, and VS Code can search and read your vault with its rules built in.
 
 ## Install
 
@@ -106,6 +109,30 @@ notehelm --vault ~/SecondBrain agents sync --check
 # Install machine-local second-brain skill across ~/.agents, ~/.claude, ~/.codex
 notehelm --vault ~/SecondBrain skill install --dry-run
 ```
+
+## Use it from your AI agent (MCP)
+
+`notehelm mcp` is a small local [MCP](https://modelcontextprotocol.io) server. It runs on stdio, needs no extra packages, and never opens a network port.
+
+Print the setup for your agent and paste it where it says:
+
+```bash
+notehelm --vault ~/SecondBrain mcp --print-config claude       # also: codex, cursor, gemini, antigravity, vscode, all
+notehelm --vault ~/SecondBrain mcp --print-config codex --read-only
+```
+
+What your agent can do:
+
+- **Read:** `vault_status`, `search_vault`, `get_project_context`, `list_projects`, `find_decision`, `read_note`, `check_vault_health`, `preview_backup`
+- **Write:** `capture_inbox` (new notes only, refuses anything that looks like a secret) and `update_progress` (preview first, writes only with `apply=true`)
+
+Built-in safety:
+
+- Your vault's `AGENTS.md` is sent to the agent as its instructions when it connects.
+- Answers come with `path:line` citations and source dates.
+- `Access-local.md`, `.env`, keys, and hidden folders are never shared.
+- No commits, pushes, moves, or deletes over MCP. Backups stay in your hands with `notehelm backup`.
+- `--read-only` hides both write tools.
 
 ## Vault layout
 

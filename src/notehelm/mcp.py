@@ -8,6 +8,8 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shlex
+import shutil
 import sys
 import traceback
 from dataclasses import dataclass
@@ -484,6 +486,47 @@ def build_tools() -> list[Tool]:
             idempotent=True,
         ),
     ]
+
+
+# --------------------------------------------------------------------------- client config snippets
+
+CLIENT_CONFIGS: dict[str, tuple[str, str]] = {
+    "claude": ("Claude Code", "run this once in a terminal"),
+    "codex": ("Codex", "add to ~/.codex/config.toml"),
+    "cursor": ("Cursor", "merge into ~/.cursor/mcp.json"),
+    "gemini": ("Gemini CLI", "merge into ~/.gemini/settings.json"),
+    "antigravity": ("Antigravity", "merge into ~/.gemini/antigravity/mcp_config.json"),
+    "vscode": ("VS Code", "merge into .vscode/mcp.json (or your user mcp.json)"),
+}
+
+
+def server_command(vault: Path, *, read_only: bool = False) -> tuple[str, list[str]]:
+    """Absolute launch command, so GUI apps without your shell PATH can still start the server."""
+    tail = ["--vault", str(vault.expanduser().resolve()), "mcp"] + (["--read-only"] if read_only else [])
+    exe = shutil.which("notehelm")
+    if exe:
+        return str(Path(exe).resolve()) if Path(exe).is_symlink() else exe, tail
+    return sys.executable, ["-m", "notehelm", *tail]
+
+
+def render_client_config(client: str, vault: Path, *, read_only: bool = False) -> str:
+    if client not in CLIENT_CONFIGS:
+        raise ValueError(f"Unknown client: {client}. Choose from: {', '.join(CLIENT_CONFIGS)}.")
+    command, args = server_command(vault, read_only=read_only)
+    if client == "claude":
+        return " ".join(shlex.quote(part) for part in ["claude", "mcp", "add", "--scope", "user", "notehelm", "--", command, *args])
+    if client == "codex":
+        return "\n".join(
+            [
+                "[mcp_servers.notehelm]",
+                f"command = {json.dumps(command)}",
+                "args = [" + ", ".join(json.dumps(a) for a in args) + "]",
+            ]
+        )
+    entry: dict[str, Any] = {"command": command, "args": args}
+    if client == "vscode":
+        return json.dumps({"servers": {"notehelm": {"type": "stdio", **entry}}}, indent=2)
+    return json.dumps({"mcpServers": {"notehelm": entry}}, indent=2)
 
 
 # --------------------------------------------------------------------------- server

@@ -25,7 +25,7 @@ from .backup import (
 )
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
-from .mcp import McpServer
+from .mcp import CLIENT_CONFIGS, McpServer, render_client_config
 from .skill import format_skill_report, install_local_skill
 from .status import collect_status, format_status
 from .templates import (
@@ -294,6 +294,19 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_mcp(args: argparse.Namespace) -> int:
     vault = resolve_vault(args.vault)
+    if args.print_config:
+        clients = list(CLIENT_CONFIGS) if args.print_config == "all" else [args.print_config]
+        if len(clients) == 1:
+            label, where = CLIENT_CONFIGS[clients[0]]
+            print(f"# {label}: {where}", file=sys.stderr)
+            print(render_client_config(clients[0], vault, read_only=args.read_only))
+            return 0
+        blocks = []
+        for client in clients:
+            label, where = CLIENT_CONFIGS[client]
+            blocks.append(f"# {label}: {where}\n{render_client_config(client, vault, read_only=args.read_only)}")
+        print("\n\n".join(blocks))
+        return 0
     server = McpServer(vault, read_only=args.read_only)
     # MCP stdio is UTF-8 with bare \n line endings on every OS.
     instream = (
@@ -388,6 +401,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mcp = sub.add_parser("mcp", help="Run a local MCP server on stdio so AI agents can use the vault safely")
     p_mcp.add_argument("--read-only", action="store_true", help="Hide tools that write notes (capture, progress)")
+    p_mcp.add_argument(
+        "--print-config",
+        choices=[*CLIENT_CONFIGS, "all"],
+        metavar="CLIENT",
+        help="Print a setup snippet instead of serving: " + ", ".join([*CLIENT_CONFIGS, "all"]),
+    )
     p_mcp.set_defaults(func=cmd_mcp)
 
     p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")

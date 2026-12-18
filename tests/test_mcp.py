@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
 from notehelm.cli import main
-from notehelm.mcp import LATEST_PROTOCOL_VERSION, McpServer
+from notehelm.mcp import CLIENT_CONFIGS, LATEST_PROTOCOL_VERSION, McpServer
 
 
 class McpTestBase(unittest.TestCase):
@@ -233,6 +234,42 @@ class NoteHelmMcpWriteToolTests(McpTestBase):
         self.assertFalse(tools["capture_inbox"]["destructiveHint"])
         self.assertFalse(tools["update_progress"]["readOnlyHint"])
         self.assertTrue(tools["update_progress"]["destructiveHint"])
+
+
+class NoteHelmMcpConfigTests(McpTestBase):
+    def _print_config(self, client: str, *extra: str) -> tuple[str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(["--vault", str(self.vault), "mcp", "--print-config", client, *extra])
+        self.assertEqual(code, 0)
+        return out.getvalue(), err.getvalue()
+
+    def test_json_clients_print_valid_config_with_vault_path(self) -> None:
+        vault = str(self.vault.resolve())
+        for client in ("cursor", "gemini", "antigravity"):
+            out, err = self._print_config(client)
+            entry = json.loads(out)["mcpServers"]["notehelm"]
+            self.assertEqual(entry["args"][-3:], ["--vault", vault, "mcp"])
+            self.assertIn(CLIENT_CONFIGS[client][1], err)
+        vscode = json.loads(self._print_config("vscode")[0])["servers"]["notehelm"]
+        self.assertEqual(vscode["type"], "stdio")
+
+    def test_claude_codex_and_read_only_flag(self) -> None:
+        claude, _ = self._print_config("claude", "--read-only")
+        self.assertTrue(claude.startswith("claude mcp add --scope user notehelm -- "))
+        self.assertTrue(claude.strip().endswith("mcp --read-only"))
+
+        codex, _ = self._print_config("codex")
+        self.assertIn("[mcp_servers.notehelm]", codex)
+        if sys.version_info >= (3, 11):
+            import tomllib
+
+            parsed = tomllib.loads(codex)["mcp_servers"]["notehelm"]
+            self.assertEqual(parsed["args"][-1], "mcp")
+
+        everything, _ = self._print_config("all")
+        for label, _where in CLIENT_CONFIGS.values():
+            self.assertIn(f"# {label}:", everything)
 
 
 if __name__ == "__main__":
