@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .agents import format_agents_report, sync_agent_files
 from .backup import (
     BackupResult,
     default_commit_message,
@@ -255,6 +256,25 @@ def cmd_backup(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def cmd_agents_sync(args: argparse.Namespace) -> int:
+    if args.check and args.force:
+        print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
+        return 2
+    vault = resolve_vault(args.vault)
+    report = sync_agent_files(
+        vault,
+        targets=args.targets,
+        force=args.force,
+        check=args.check,
+        dry_run=args.dry_run,
+    )
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(format_agents_report(report))
+    return 0 if report.ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="notehelm",
@@ -310,6 +330,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_bak.add_argument("--skip-remote-check", action="store_true", help="Skip GitHub visibility check via gh CLI")
     p_bak.add_argument("--json", action="store_true", help="Output JSON")
     p_bak.set_defaults(func=cmd_backup)
+
+    p_agents = sub.add_parser("agents", help="Manage vault agent instruction files")
+    agents_sub = p_agents.add_subparsers(dest="agents_command", required=True)
+    p_agents_sync = agents_sub.add_parser(
+        "sync",
+        help="Generate and sync AGENTS.md, CLAUDE.md, GEMINI.md, and Cursor rules",
+    )
+    p_agents_sync.add_argument(
+        "--targets",
+        default="all",
+        help="Comma-separated targets: agents, claude, gemini, cursor, or all (default: all)",
+    )
+    p_agents_sync.add_argument("--check", action="store_true", help="Check whether files exist and match templates")
+    p_agents_sync.add_argument("--dry-run", action="store_true", help="Preview changes without writing files")
+    p_agents_sync.add_argument("--force", action="store_true", help="Overwrite customized agent files with templates")
+    p_agents_sync.add_argument("--json", action="store_true", help="Output JSON")
+    p_agents_sync.set_defaults(func=cmd_agents_sync)
 
     return parser
 
