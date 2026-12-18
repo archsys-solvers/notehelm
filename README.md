@@ -117,7 +117,7 @@ NoteHelm is still in progress and built one small piece at a time.
 
 - [x] Core CLI (`init`, `capture`, `search`, `context`, `doctor`, `progress`)
 - [x] Safe Git backup (`notehelm backup`)
-- [ ] Agent rules and global skill sync *(next)*
+- [ ] Agent rules and skill sync (`notehelm agents sync`, `notehelm skill install`) *(next)*
 - [ ] Local MCP server (`notehelm mcp`)
 - [ ] Local web view (`notehelm serve`)
 - [ ] PyPI, npm, and Homebrew packages
