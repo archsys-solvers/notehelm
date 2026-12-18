@@ -1,0 +1,107 @@
+"""Unit tests for `notehelm serve` web dashboard and API."""
+
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import threading
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import ProxyHandler, build_opener
+
+from notehelm.cli import main
+from notehelm.web import build_vault_snapshot, create_server, read_safe_note
+
+
+class NoteHelmWebTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.vault = Path(self.tmp.name) / "TestVault"
+        with redirect_stdout(io.StringIO()):
+            main(["init", str(self.vault), "--project", "Cluster Alpha", "--objective", "Build lab"])
+        dec = self.vault / "30 Decisions" / "Use Slurm.md"
+        dec.write_text(
+            "# Decision: Use Slurm\n\n**Status:** confirmed\n**Date:** 18 Dec 2026\n**Project:** [[Cluster Alpha]]\n\n"
+            "## Decision\nUse Slurm for job scheduling.\n",
+            encoding="utf-8",
+        )
+        hub = self.vault / "10 Projects" / "Cluster Alpha.md"
+        hub.write_text(
+            hub.read_text(encoding="utf-8").replace("- [ ] Define initial goals", "- [x] Define initial goals")
+            + "\n- [[Use Slurm]]\n",
+            encoding="utf-8",
+        )
+        with redirect_stdout(io.StringIO()):
+            main(["--vault", str(self.vault), "capture", "Check MTU 9000", "--title", "VLAN check", "--source", "Lab"])
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_snapshot_includes_projects_decisions_inbox_and_hides_sensitive_files(self) -> None:
+        snap = build_vault_snapshot(self.vault)
+        self.assertEqual(snap["vault_name"], "TestVault")
+        self.assertEqual(snap["summary"]["project_count"], 1)
+        self.assertEqual(snap["summary"]["decision_count"], 1)
+        self.assertEqual(snap["summary"]["inbox_count"], 1)
+        self.assertEqual(snap["summary"]["milestones_done"], 1)
+        self.assertEqual(snap["summary"]["milestones_total"], 3)
+
+        self.assertEqual(snap["decisions"][0]["title"], "Use Slurm")
+        self.assertEqual(snap["decisions"][0]["status"], "confirmed")
+        self.assertEqual(snap["decisions"][0]["project"], "Cluster Alpha")
+        self.assertEqual(snap["inbox"][0]["title"], "VLAN check")
+
+        # Machine-local files must never appear in notes catalog
+        paths = [n["path"] for n in snap["notes"]]
+        self.assertNotIn("Access-local.md", paths)
+
+    def test_read_safe_note_resolves_backlinks_and_blocks_sensitive_or_escape_paths(self) -> None:
+        note = read_safe_note(self.vault, "30 Decisions/Use Slurm.md")
+        self.assertIsNotNone(note)
+        assert note is not None
+        self.assertEqual(note["title"], "Decision: Use Slurm")
+        self.assertEqual([b["path"] for b in note["backlinks"]], ["10 Projects/Cluster Alpha.md"])
+
+        for blocked in ("Access-local.md", "../outside.md", "/etc/passwd", ".cursor/rules/second-brain.mdc"):
+            self.assertIsNone(read_safe_note(self.vault, blocked), blocked)
+
+    def test_local_http_server_serves_html_api_and_security_headers(self) -> None:
+        server = create_server(self.vault, host="127.0.0.1", port=0)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        opener = build_opener(ProxyHandler({}))
+        try:
+            with opener.open(f"http://127.0.0.1:{port}/") as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertIn("default-src 'none'", resp.headers.get("Content-Security-Policy", ""))
+                html = resp.read().decode("utf-8")
+                self.assertIn('closedby="any"', html)
+                self.assertIn("NoteHelm", html)
+
+            with opener.open(f"http://127.0.0.1:{port}/api/vault") as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(data["projects"][0]["name"], "Cluster Alpha")
+                self.assertEqual(data["decisions"][0]["title"], "Use Slurm")
+
+            note_url = f"http://127.0.0.1:{port}/api/note?path={quote('30 Decisions/Use Slurm.md')}"
+            with opener.open(note_url) as resp:
+                note = json.loads(resp.read().decode("utf-8"))
+                self.assertIn("Use Slurm for job scheduling.", note["content"])
+
+            with self.assertRaises(HTTPError) as ctx:
+                opener.open(f"http://127.0.0.1:{port}/api/note?path=Access-local.md")
+            self.assertEqual(ctx.exception.code, 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+
+if __name__ == "__main__":
+    unittest.main()
