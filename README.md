@@ -1,0 +1,104 @@
+# NoteHelm
+
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](https://www.python.org/)
+[![Dependencies: 0](https://img.shields.io/badge/dependencies-0-2055c5?style=flat-square)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
+
+A small CLI for keeping a local Obsidian vault clean, checked, and easy to use with coding agents like Claude Code, Codex, Cursor, and Gemini.
+
+Your notes stay plain Markdown in Git on your own machine. There is no database, no background service, and no third-party Python dependencies.
+
+## What it does
+
+| Command | What it is for |
+|---|---|
+| `notehelm init [path]` | Set up a new vault with folders, templates, `.gitignore`, and agent rules (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) |
+| `notehelm capture "text"` | Drop a note into `00 Inbox` with its source and date without overwriting existing files |
+| `notehelm search "query"` | Search notes by title, path, or text and print the file path and line number |
+| `notehelm context "project"` | Bundle a project page and its linked notes into one brief for a new chat |
+| `notehelm doctor` | Check for broken wiki-links, accidental tokens or keys, missing `.gitignore` rules, and private GitHub repo visibility |
+| `notehelm progress` | Read checklists in `10 Projects/` and print or update the summary table in `Start Here.md` |
+
+## Try it
+
+Install locally from this repo:
+
+```bash
+git clone https://github.com/archsys-solvers/notehelm.git
+cd notehelm
+python3 -m pip install --no-build-isolation --no-deps -e .
+```
+
+Or run straight from source without installing:
+
+```bash
+PYTHONPATH=src python3 -m notehelm --help
+```
+
+Common commands:
+
+```bash
+# Create a new vault
+notehelm init ~/SecondBrain --project "GPU Cluster Lab"
+
+# Save a quick note in 00 Inbox
+notehelm capture "Check MTU 9000 on VLAN 60" --source "Lab notes"
+
+# Check links, secrets, and .gitignore rules
+notehelm --vault ~/SecondBrain doctor
+
+# Show progress across all projects in 10 Projects/
+notehelm --vault ~/SecondBrain progress
+
+# Print a project brief with its linked decisions
+notehelm --vault ~/SecondBrain context "GPU Cluster Lab"
+```
+
+## Vault layout
+
+`notehelm init` creates a small folder layout that stays easy to browse in Obsidian:
+
+```text
+SecondBrain/
+├── Start Here.md          # home page and project progress table
+├── Organisation.md        # what goes where
+├── AGENTS.md              # shared rules for coding agents
+├── CLAUDE.md              # Claude Code entry point
+├── GEMINI.md              # Gemini / Antigravity entry point
+├── Access-local.md        # machine-local path (ignored by Git)
+├── 00 Inbox/              # quick captures
+├── 10 Projects/           # one hub per active project
+├── 20 Learning/           # course and study notes
+├── 30 Decisions/          # recorded choices with dates and reasons
+├── 40 Runbooks/           # fixes and commands you repeat
+├── 50 Sources/            # saved excerpts with origin and date
+├── 90 Archive/            # finished work
+└── Templates/             # project, decision, and source templates
+```
+
+Existing files are never overwritten if you run `init` again.
+
+## Requirements
+
+- Python 3.10 or newer (standard library only)
+- Works on macOS, Linux, and Windows (`x86_64`, `arm64`, `riscv64`)
+- Includes a thin Node launcher in `npm/` for `npx` packaging
+
+Run tests:
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+## Roadmap
+
+Core CLI commands (`init`, `capture`, `search`, `context`, `doctor`, `progress`) are working now. Planned next, one small piece at a time:
+
+- Safe Git backup command (`notehelm backup`)
+- Agent rule and global skill installer
+- Local MCP server (`notehelm mcp`)
+- Local web view (`notehelm serve`)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

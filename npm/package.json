@@ -1,0 +1,28 @@
+{
+  "name": "notehelm",
+  "version": "0.1.0",
+  "description": "A small CLI for keeping a local Obsidian + Git vault clean and easy to use with coding agents.",
+  "license": "MIT",
+  "bin": {
+    "notehelm": "bin/notehelm.js"
+  },
+  "files": [
+    "bin/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "obsidian",
+    "second-brain",
+    "mcp",
+    "ai-agents",
+    "markdown",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/archsys-solvers/notehelm.git"
+  },
+  "author": "Ahmed EZ-ZOUINE"
+}

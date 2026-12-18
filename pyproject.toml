@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "notehelm"
+version = "0.1.0"
+description = "A small CLI for keeping a local Obsidian + Git vault clean and easy to use with coding agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Ahmed EZ-ZOUINE", email = "ahmed.ezzouine@um5r.ac.ma" },
+]
+keywords = [
+  "obsidian",
+  "second-brain",
+  "markdown",
+  "mcp",
+  "ai-agents",
+  "knowledge-management",
+  "cli",
+  "git",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Documentation",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/archsys-solvers/notehelm"
+Repository = "https://github.com/archsys-solvers/notehelm"
+Issues = "https://github.com/archsys-solvers/notehelm/issues"
+
+[project.scripts]
+notehelm = "notehelm.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/notehelm"]
