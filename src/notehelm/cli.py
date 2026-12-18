@@ -294,7 +294,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    vault = resolve_vault(args.vault)
+    vault = Path.cwd() if args.demo else resolve_vault(args.vault)
     return serve_vault(
         vault,
         host=args.host,

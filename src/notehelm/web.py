@@ -44,7 +44,7 @@ MAX_NOTE_BYTES = 256 * 1024
 
 FIELD_PATTERNS: dict[str, re.Pattern[str]] = {
     name: re.compile(rf"^\*\*{name}:\*\*\s*(.+)$", re.MULTILINE)
-    for name in ("Status", "Date", "Project", "Replaces", "Origin", "Source date", "Captured")
+    for name in ("Objective", "Status", "Date", "Project", "Replaces", "Origin", "Source date", "Captured")
 }
 
 
@@ -80,6 +80,8 @@ def _first_excerpt(text: str, *, max_len: int = 180) -> str:
 def _folder_group(rel_path: str) -> str:
     parts = Path(rel_path).parts
     if len(parts) <= 1:
+        if Path(rel_path).name in {"AGENTS.md", "CLAUDE.md", "GEMINI.md"}:
+            return "Agents"
         return "Root"
     top = parts[0]
     mapping = {
@@ -300,6 +302,7 @@ def _scan_notes_catalog(vault: Path) -> list[dict[str, Any]]:
 def build_vault_graph(vault: Path) -> dict[str, Any]:
     """Build wiki-link graph nodes and edges across safe Markdown notes."""
     files = _safe_note_files(vault)
+    projects_by_rel = {p.rel_path: p for p in scan_projects(vault)}
     template_stems = {
         p.stem.casefold()
         for p in iter_markdown_files(vault, include_templates=True)
@@ -313,17 +316,36 @@ def build_vault_graph(vault: Path) -> dict[str, Any]:
         stem_to_rel.setdefault(path.stem.casefold(), rel)
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
+            mtime = path.stat().st_mtime
         except OSError:
             text = ""
-        nodes_by_id[rel] = {
+            mtime = 0.0
+        folder = _folder_group(rel)
+        proj = projects_by_rel.get(rel)
+        raw_status = ""
+        if proj is not None:
+            raw_status = proj.status
+        elif folder == "Decisions":
+            raw_status = (_field(text, "Status") or "recorded").lower()
+        node_entry: dict[str, Any] = {
             "id": rel,
-            "label": extract_title(path, text).removeprefix("Decision:").removeprefix("Runbook:").strip() or path.stem,
+            "label": _redact_secrets(
+                extract_title(path, text).removeprefix("Decision:").removeprefix("Runbook:").strip() or path.stem
+            ),
             "path": rel,
-            "folder": _folder_group(rel),
+            "folder": folder,
             "in_degree": 0,
             "out_degree": 0,
             "missing": False,
+            "status": _redact_secrets(raw_status),
+            "excerpt": _first_excerpt(text, max_len=140),
+            "modified": datetime.fromtimestamp(mtime, timezone.utc).strftime("%d %b %Y") if mtime > 0 else "",
         }
+        if proj is not None:
+            node_entry["done"] = proj.done
+            node_entry["total"] = proj.total
+            node_entry["percent"] = round(proj.percent, 1)
+        nodes_by_id[rel] = node_entry
 
     edges: list[dict[str, Any]] = []
     seen_edges: set[tuple[str, str]] = set()
@@ -346,12 +368,15 @@ def build_vault_graph(vault: Path) -> dict[str, Any]:
                 if dst not in nodes_by_id:
                     nodes_by_id[dst] = {
                         "id": dst,
-                        "label": raw_target,
+                        "label": _redact_secrets(raw_target),
                         "path": None,
                         "folder": "Missing",
                         "in_degree": 0,
                         "out_degree": 0,
                         "missing": True,
+                        "status": "missing",
+                        "excerpt": "",
+                        "modified": "",
                     }
             if dst == src or (src, dst) in seen_edges:
                 continue
@@ -379,6 +404,41 @@ def build_vault_snapshot(vault: Path, *, check_remote: bool = False) -> dict[str
     notes = _scan_notes_catalog(vault)
     graph = build_vault_graph(vault)
 
+    node_lookup = {str(n["id"]): n for n in graph["nodes"]}
+    neighbors_by_id: dict[str, set[str]] = {}
+    for edge in graph["edges"]:
+        src_id, dst_id = str(edge["source"]), str(edge["target"])
+        neighbors_by_id.setdefault(src_id, set()).add(dst_id)
+        neighbors_by_id.setdefault(dst_id, set()).add(src_id)
+
+    for proj in projects:
+        rel_path = str(proj["path"])
+        hub_file = vault / rel_path
+        objective = ""
+        if hub_file.is_file():
+            try:
+                objective = _redact_secrets(_field(hub_file.read_text(encoding="utf-8", errors="replace"), "Objective"))
+            except OSError:
+                objective = ""
+        neigh_ids = neighbors_by_id.get(rel_path, set())
+        proj_name_low = str(proj["name"]).casefold()
+        dec_paths = {
+            str(d["path"])
+            for d in decisions
+            if str(d.get("project", "")).casefold() == proj_name_low
+        } | {nid for nid in neigh_ids if (node_lookup.get(nid) or {}).get("folder") == "Decisions"}
+        runbook_paths = {nid for nid in neigh_ids if (node_lookup.get(nid) or {}).get("folder") == "Runbooks"}
+        gnode = node_lookup.get(rel_path) or {}
+        proj["objective"] = objective
+        proj["decision_count"] = len(dec_paths)
+        proj["runbook_count"] = len(runbook_paths)
+        proj["link_count"] = int(gnode.get("in_degree", 0)) + int(gnode.get("out_degree", 0))
+
+    folder_counts: dict[str, int] = {}
+    for entry in notes:
+        f_name = str(entry["folder"])
+        folder_counts[f_name] = folder_counts.get(f_name, 0) + 1
+
     done_total = sum(int(p["done"]) for p in projects)
     all_total = sum(int(p["total"]) for p in projects)
 
@@ -405,6 +465,7 @@ def build_vault_snapshot(vault: Path, *, check_remote: bool = False) -> dict[str
             "uncommitted": status.uncommitted,
             "agents_in_sync": status.agents_in_sync,
             "agents_total": status.agents_total,
+            "folder_counts": folder_counts,
         },
         "projects": projects,
         "decisions": decisions,
@@ -550,7 +611,22 @@ def create_demo_vault(base_dir: Path) -> Path:
             "- [x] Virtual memory and page cache\n"
             "- [ ] Distributed snapshots\n\n"
             "## Confirmed decisions\n"
-            "- [[Use plain Markdown over a database]]\n"
+            "- [[Use plain Markdown over a database]]\n\n"
+            "## Reading & Sources\n"
+            "- [[Raft log compaction]]\n"
+            "- [[Storage engine trade-offs]]\n"
+        ),
+        vault / "20 Learning" / "Raft log compaction.md": (
+            "# Raft log compaction\n\n"
+            "**Source date:** 17 Dec 2026\n\n"
+            "Snapshots replace committed log prefixes so replicas recover state without replaying every entry. "
+            "Tracked under [[Systems Reading]].\n"
+        ),
+        vault / "50 Sources" / "Storage engine trade-offs.md": (
+            "# Source: Storage engine trade-offs\n\n"
+            "**Source date:** 13 Dec 2026\n\n"
+            "Comparison of LSM-trees and page-oriented B-trees for write amplification and point reads. "
+            "Referenced by [[Systems Reading]] and [[Use plain Markdown over a database]].\n"
         ),
         vault / "30 Decisions" / "Use plain Markdown over a database.md": (
             "# Decision: Use plain Markdown over a database\n\n"

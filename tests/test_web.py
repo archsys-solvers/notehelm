@@ -56,6 +56,11 @@ class NoteHelmWebTests(unittest.TestCase):
         self.assertGreater(snap["decisions"][0]["date_ts"], 0)
         self.assertEqual(snap["inbox"][0]["title"], "VLAN check")
         self.assertTrue(all(n["modified"] and n["modified_ts"] > 0 for n in snap["notes"]))
+        self.assertEqual(snap["projects"][0]["objective"], "Build lab")
+        self.assertEqual(snap["projects"][0]["decision_count"], 1)
+        self.assertGreaterEqual(snap["projects"][0]["link_count"], 1)
+        self.assertIn("Projects", snap["summary"]["folder_counts"])
+        self.assertEqual(snap["summary"]["folder_counts"].get("Agents"), 3)
 
         # Machine-local files must never appear in notes catalog
         paths = [n["path"] for n in snap["notes"]]
@@ -85,7 +90,17 @@ class NoteHelmWebTests(unittest.TestCase):
                 html = resp.read().decode("utf-8")
                 self.assertIn('closedby="any"', html)
                 self.assertIn("NoteHelm", html)
-                for view_id in ("view-overview", "view-graph", "view-doctor", "graph-legend", "ov-map"):
+                for view_id in (
+                    "view-overview",
+                    "view-graph",
+                    "view-doctor",
+                    "graph-legend",
+                    "ov-map",
+                    "cmd-dialog",
+                    "g-mode-orbital",
+                    "g-mode-force",
+                    "g-scope-1",
+                ):
                     self.assertIn(f'id="{view_id}"', html)
 
             with opener.open(f"http://127.0.0.1:{port}/api/vault") as resp:
@@ -114,7 +129,10 @@ class NoteHelmWebTests(unittest.TestCase):
         graph = build_vault_graph(self.vault)
         node_ids = {n["id"]: n for n in graph["nodes"]}
         self.assertIn("10 Projects/Cluster Alpha.md", node_ids)
+        self.assertEqual(node_ids["10 Projects/Cluster Alpha.md"]["done"], 1)
+        self.assertEqual(node_ids["10 Projects/Cluster Alpha.md"]["total"], 3)
         self.assertIn("30 Decisions/Use Slurm.md", node_ids)
+        self.assertEqual(node_ids["30 Decisions/Use Slurm.md"]["status"], "confirmed")
         self.assertIn("missing:ghost target", node_ids)
         self.assertTrue(node_ids["missing:ghost target"]["missing"])
 
