@@ -17,27 +17,19 @@
     <a href="#install"><img src="https://img.shields.io/badge/pypi-coming%20soon-64748b?style=flat-square&logo=pypi&logoColor=white" alt="PyPI: coming soon"></a>
   </p>
   <p>
-    <a href="#overview">Overview</a> ·
     <a href="#install">Install</a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="#mcp">MCP</a> ·
-    <a href="#vault-layout">Vault layout</a>
+    <a href="#vault-layout">Vault layout</a> ·
+    <a href="#requirements">Requirements</a>
   </p>
 </div>
 
----
-
-## Overview
-
-Your notes stay plain Markdown in Git on your own machine. No database, no background service, and zero third-party Python dependencies.
-
 <p align="center">
-  <img src="assets/notehelm-cli.png" alt="NoteHelm CLI commands">
+  <img src="assets/notehelm-hero.jpg" alt="NoteHelm overview: local status dashboard, Plain Markdown, Safe Backup, and Local MCP">
 </p>
 
-- **Capture & search:** `init`, `capture`, `search`, and `context` organize notes with dates, paths, and linked project briefs.
-- **Check & back up:** `status`, `doctor`, `progress`, and `backup` catch broken links or leaked secrets, preview diffs, and never force-push.
-- **Connect agents:** `agents sync`, `skill install`, and `mcp` keep your vault rules in sync across Claude Code, Codex, Cursor, Antigravity, Gemini CLI, and VS Code.
+Your notes stay plain Markdown in Git on your own machine. No database, no background service, and zero third-party Python dependencies.
 
 ## Install
 
@@ -66,12 +58,21 @@ PYTHONPATH=src python3 -m notehelm --help
 
 ```bash
 notehelm init ~/SecondBrain --project "GPU Cluster Lab"          # create a vault
-notehelm --vault ~/SecondBrain status                            # one-screen health + progress
+notehelm --vault ~/SecondBrain status                            # health, git sync, and progress
 notehelm --vault ~/SecondBrain capture "Check MTU 9000" --source "Lab"
 notehelm --vault ~/SecondBrain context "GPU Cluster Lab"         # project brief for a new chat
 notehelm --vault ~/SecondBrain backup                            # preview status, diff, and checks
 notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
 ```
+
+<details>
+<summary>See all CLI commands (<code>notehelm --help</code>)</summary>
+
+<p align="center">
+  <img src="assets/notehelm-cli.png" alt="NoteHelm CLI help output">
+</p>
+
+</details>
 
 ## MCP
 
@@ -82,9 +83,9 @@ notehelm --vault ~/SecondBrain mcp --print-config claude         # also: codex, 
 notehelm --vault ~/SecondBrain mcp --print-config codex --read-only
 ```
 
-- **Read tools:** `vault_status`, `search_vault`, `get_project_context`, `list_projects`, `find_decision`, `read_note`, `check_vault_health`, `preview_backup`
-- **Write tools:** `capture_inbox` (new notes only, refuses secrets) and `update_progress` (preview first, writes only with `apply=true`)
-- **Safety:** cites `path:line` and dates, hides `Access-local.md` and hidden folders, never commits/pushes/deletes over MCP, and `--read-only` disables writes.
+- **Read:** `vault_status`, `search_vault`, `get_project_context`, `list_projects`, `find_decision`, `read_note`, `check_vault_health`, `preview_backup`
+- **Write:** `capture_inbox` (new notes only, refuses secrets) and `update_progress` (preview first, writes only with `apply=true`)
+- **Safety:** cites `path:line` and source dates, hides `Access-local.md` and hidden folders, never commits or deletes over MCP, and `--read-only` disables writes.
 
 ## Vault layout
 
