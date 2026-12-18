@@ -26,7 +26,7 @@
 </div>
 
 <p align="center">
-  <img src="assets/notehelm-hero.jpg" alt="NoteHelm overview: local status dashboard, Plain Markdown, Safe Backup, and Local MCP">
+  <img src="assets/notehelm-hero.svg" alt="NoteHelm overview: local Markdown vault connected to Obsidian, CLI safe backup, and local MCP server">
 </p>
 
 Your notes stay plain Markdown in Git on your own machine. No database, no background service, and zero third-party Python dependencies.
@@ -65,14 +65,9 @@ notehelm --vault ~/SecondBrain backup                            # preview statu
 notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
 ```
 
-<details>
-<summary>See CLI commands and live <code>notehelm status</code> output</summary>
-
 <p align="center">
   <img src="assets/notehelm-cli.png" alt="NoteHelm CLI help and live status dashboard">
 </p>
-
-</details>
 
 ## MCP
 

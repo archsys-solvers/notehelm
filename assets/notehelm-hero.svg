@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 224" width="900" height="224" role="img" aria-label="NoteHelm architecture: local Markdown vault connected to Obsidian, CLI safe backup, and local MCP server for AI agents">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Tight natural canvas with hairline border -->
+  <rect x="1" y="1" width="898" height="222" rx="12" fill="#FAFAF9" stroke="#E5E7EB" stroke-width="1.5"/>
+
+  <!-- Left panel: Local Vault -->
+  <rect x="22" y="22" width="252" height="180" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <circle cx="42" cy="46" r="4" fill="#1E56C5"/>
+  <text x="54" y="50" class="sans" font-size="11" font-weight="600" letter-spacing="1.1" fill="#64748B">LOCAL VAULT</text>
+  <text x="38" y="78" class="mono" font-size="17" font-weight="700" fill="#0F172A">~/SecondBrain</text>
+  <text x="38" y="98" class="sans" font-size="12.5" fill="#475569">Plain Markdown + Git</text>
+  <line x1="38" y1="114" x2="258" y2="114" stroke="#F1F5F9" stroke-width="1.2"/>
+  <text x="38" y="136" class="mono" font-size="11.5" fill="#475569">AGENTS.md · Organisation.md</text>
+  <text x="38" y="158" class="mono" font-size="11.5" fill="#475569">00 Inbox/ · 10 Projects/</text>
+  <text x="38" y="180" class="mono" font-size="11.5" fill="#475569">30 Decisions/ · 40 Runbooks/</text>
+
+  <!-- Left dashed connector (aligned on y=112 center axis) -->
+  <line x1="274" y1="112" x2="376" y2="112" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <path d="M 372 108 L 379 112 L 372 116" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Center: minimalist NoteHelm mark (96x96 centered at 434, 112) -->
+  <g transform="translate(386, 64) scale(0.1875)">
+    <circle cx="256" cy="256" r="244" fill="#FFFFFF"/>
+    <circle cx="256" cy="256" r="214" fill="none" stroke="#0F172A" stroke-width="14" stroke-dasharray="28 28.025" stroke-dashoffset="14"/>
+    <g stroke="#0F172A" stroke-width="18">
+      <line x1="256" y1="122" x2="256" y2="390"/>
+      <line x1="122" y1="256" x2="390" y2="256"/>
+      <line x1="161.25" y1="161.25" x2="350.75" y2="350.75"/>
+      <line x1="350.75" y1="161.25" x2="161.25" y2="350.75"/>
+    </g>
+    <g stroke-width="22" stroke-linecap="round">
+      <line x1="256" y1="122" x2="256" y2="82" stroke="#1E56C5"/>
+      <line x1="161.25" y1="161.25" x2="132.96" y2="132.96" stroke="#1E56C5"/>
+      <line x1="122" y1="256" x2="82" y2="256" stroke="#1E56C5"/>
+      <line x1="161.25" y1="350.75" x2="132.96" y2="379.04" stroke="#1E56C5"/>
+      <line x1="256" y1="390" x2="256" y2="430" stroke="#1E56C5"/>
+      <line x1="350.75" y1="161.25" x2="379.04" y2="132.96" stroke="#D97706"/>
+      <line x1="390" y1="256" x2="430" y2="256" stroke="#0F917B"/>
+      <line x1="350.75" y1="350.75" x2="379.04" y2="379.04" stroke="#0F917B"/>
+    </g>
+    <path d="M 256 390 A 134 134 0 0 1 256 122" fill="none" stroke="#1E56C5" stroke-width="26"/>
+    <path d="M 256 122 A 134 134 0 0 1 256 390" fill="none" stroke="#0F917B" stroke-width="26"/>
+    <path d="M 212 186 L 278 186 L 314 222 L 314 312 A 14 14 0 0 1 300 326 L 212 326 A 14 14 0 0 1 198 312 L 198 200 A 14 14 0 0 1 212 186 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="20" stroke-linejoin="round"/>
+    <path d="M 212 186 L 278 186 L 314 222 L 314 312 A 14 14 0 0 1 300 326 L 212 326 A 14 14 0 0 1 198 312 L 198 200 A 14 14 0 0 1 212 186 Z" fill="#0F172A"/>
+    <path d="M 278 186 L 278 214 Q 278 222 286 222 L 314 222 Z" fill="#D97706"/>
+    <rect x="222" y="250" width="68" height="11" rx="3" fill="#FFFFFF"/>
+    <rect x="222" y="274" width="68" height="11" rx="3" fill="#FFFFFF"/>
+  </g>
+  <text x="434" y="178" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#0F172A">notehelm</text>
+  <text x="434" y="196" text-anchor="middle" class="sans" font-size="11.5" fill="#64748B">local · zero deps</text>
+
+  <!-- Right branching dashed connectors (symmetrical from y=112) -->
+  <g fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5 5">
+    <path d="M 488 112 L 534 112"/>
+    <path d="M 534 112 L 534 62 Q 534 52 544 52 L 574 52"/>
+    <path d="M 534 112 L 574 112"/>
+    <path d="M 534 112 L 534 162 Q 534 172 544 172 L 574 172"/>
+  </g>
+
+  <!-- Right cards: 3 compact hairline rows -->
+  <rect x="578" y="26" width="300" height="52" rx="9" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <circle cx="598" cy="52" r="4.5" fill="#1E56C5"/>
+  <text x="614" y="48" class="sans" font-size="13.5" font-weight="600" fill="#0F172A">Obsidian</text>
+  <text x="614" y="66" class="sans" font-size="11.5" fill="#64748B">Edit and browse plain local .md notes</text>
+
+  <rect x="578" y="86" width="300" height="52" rx="9" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <circle cx="598" cy="112" r="4.5" fill="#0F917B"/>
+  <text x="614" y="108" class="sans" font-size="13.5" font-weight="600" fill="#0F172A">CLI &amp; Safe Backup</text>
+  <text x="614" y="126" class="sans" font-size="11.5" fill="#64748B">status · doctor · private git check</text>
+
+  <rect x="578" y="146" width="300" height="52" rx="9" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <circle cx="598" cy="172" r="4.5" fill="#D97706"/>
+  <text x="614" y="168" class="sans" font-size="13.5" font-weight="600" fill="#0F172A">Local MCP Server</text>
+  <text x="614" y="186" class="sans" font-size="11.5" fill="#64748B">Claude · Codex · Cursor · Gemini</text>
+</svg>
