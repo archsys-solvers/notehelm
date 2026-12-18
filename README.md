@@ -1,6 +1,6 @@
 # NoteHelm
 
-[![Status: In Progress](https://img.shields.io/badge/status-in%20progress-b45309?style=flat-square)](#progress)
+![Status: In Progress](https://img.shields.io/badge/status-in%20progress-b45309?style=flat-square)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](https://www.python.org/)
 [![Dependencies: 0](https://img.shields.io/badge/dependencies-0-2055c5?style=flat-square)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](LICENSE)
@@ -110,17 +110,6 @@ Run tests:
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
-
-## Progress
-
-NoteHelm is still in progress and built one small piece at a time.
-
-- [x] Core CLI (`init`, `capture`, `search`, `context`, `doctor`, `progress`)
-- [x] Safe Git backup (`notehelm backup`)
-- [ ] Agent rules and skill sync (`notehelm agents sync`, `notehelm skill install`) *(next)*
-- [ ] Local MCP server (`notehelm mcp`)
-- [ ] Local web view (`notehelm serve`)
-- [ ] PyPI, npm, and Homebrew packages
 
 ## License
 
