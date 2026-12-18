@@ -1,17 +1,26 @@
 <div align="center">
   <img src="assets/notehelm-avatar.svg" width="112" height="112" alt="NoteHelm">
   <h1>NoteHelm</h1>
-  <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready As second brain .</p>
+  <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready to use as a second brain.</p>
   <p>
     <img src="https://img.shields.io/badge/status-in%20progress-d97706?style=flat-square" alt="Status: In Progress">
-    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-1e56c5?style=flat-square" alt="Python 3.10+"></a>
+    <a href="https://github.com/archsys-solvers/notehelm/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/archsys-solvers/notehelm/ci.yml?branch=main&style=flat-square&label=ci&logo=githubactions&logoColor=white" alt="CI"></a>
+    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-1e56c5?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"></a>
     <a href="#requirements"><img src="https://img.shields.io/badge/dependencies-0-0f917b?style=flat-square" alt="Dependencies: 0"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f172a?style=flat-square" alt="License: MIT"></a>
+  </p>
+  <p>
+    <a href="#use-it-from-your-ai-agent-mcp"><img src="https://img.shields.io/badge/MCP-stdio%20server-0f917b?style=flat-square&logo=modelcontextprotocol&logoColor=white" alt="MCP server"></a>
+    <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-1e56c5?style=flat-square" alt="macOS, Linux, Windows"></a>
+    <!-- swap these two for live npm/pypi version badges once the packages are published -->
+    <a href="npm/"><img src="https://img.shields.io/badge/npm-coming%20soon-64748b?style=flat-square&logo=npm&logoColor=white" alt="npm: coming soon"></a>
+    <a href="#install"><img src="https://img.shields.io/badge/pypi-coming%20soon-64748b?style=flat-square&logo=pypi&logoColor=white" alt="PyPI: coming soon"></a>
   </p>
   <p>
     <a href="#commands">Commands</a> ·
     <a href="#install">Install</a> ·
     <a href="#examples">Examples</a> ·
+    <a href="#use-it-from-your-ai-agent-mcp">MCP</a> ·
     <a href="#vault-layout">Vault layout</a> ·
     <a href="#requirements">Requirements</a>
   </p>
@@ -43,6 +52,8 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
   Keep `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `.cursor/rules/second-brain.mdc` synced without overwriting custom edits unless `--force` is passed.
 - **`notehelm skill install`**  
   Install a machine-local `second-brain` skill into `~/.agents`, `~/.claude`, and `~/.codex` without putting local paths into Git.
+- **`notehelm mcp`**  
+  Run a local MCP server so Claude Code, Codex, Cursor, Gemini CLI, Antigravity, and VS Code can search and read your vault with its rules built in.
 
 ## Install
 
@@ -106,6 +117,30 @@ notehelm --vault ~/SecondBrain agents sync --check
 # Install machine-local second-brain skill across ~/.agents, ~/.claude, ~/.codex
 notehelm --vault ~/SecondBrain skill install --dry-run
 ```
+
+## Use it from your AI agent (MCP)
+
+`notehelm mcp` is a small local [MCP](https://modelcontextprotocol.io) server. It runs on stdio, needs no extra packages, and never opens a network port.
+
+Print the setup for your agent and paste it where it says:
+
+```bash
+notehelm --vault ~/SecondBrain mcp --print-config claude       # also: codex, cursor, gemini, antigravity, vscode, all
+notehelm --vault ~/SecondBrain mcp --print-config codex --read-only
+```
+
+What your agent can do:
+
+- **Read:** `vault_status`, `search_vault`, `get_project_context`, `list_projects`, `find_decision`, `read_note`, `check_vault_health`, `preview_backup`
+- **Write:** `capture_inbox` (new notes only, refuses anything that looks like a secret) and `update_progress` (preview first, writes only with `apply=true`)
+
+Built-in safety:
+
+- Your vault's `AGENTS.md` is sent to the agent as its instructions when it connects.
+- Answers come with `path:line` citations and source dates.
+- `Access-local.md`, `.env`, keys, and hidden folders are never shared.
+- No commits, pushes, moves, or deletes over MCP. Backups stay in your hands with `notehelm backup`.
+- `--read-only` hides both write tools.
 
 ## Vault layout
 

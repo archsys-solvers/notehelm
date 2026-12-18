@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import platform
@@ -24,6 +25,7 @@ from .backup import (
 )
 from .doctor import format_doctor_report, run_doctor
 from .progress import format_progress_table, scan_projects, sync_start_here_progress
+from .mcp import CLIENT_CONFIGS, McpServer, render_client_config
 from .skill import format_skill_report, install_local_skill
 from .status import collect_status, format_status
 from .templates import (
@@ -290,6 +292,39 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0 if status.healthy else 1
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    vault = resolve_vault(args.vault)
+    if args.print_config:
+        clients = list(CLIENT_CONFIGS) if args.print_config == "all" else [args.print_config]
+        if len(clients) == 1:
+            label, where = CLIENT_CONFIGS[clients[0]]
+            print(f"# {label}: {where}", file=sys.stderr)
+            print(render_client_config(clients[0], vault, read_only=args.read_only))
+            return 0
+        blocks = []
+        for client in clients:
+            label, where = CLIENT_CONFIGS[client]
+            blocks.append(f"# {label}: {where}\n{render_client_config(client, vault, read_only=args.read_only)}")
+        print("\n\n".join(blocks))
+        return 0
+    server = McpServer(vault, read_only=args.read_only)
+    # MCP stdio is UTF-8 with bare \n line endings on every OS.
+    instream = (
+        io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
+        if hasattr(sys.stdin, "buffer")
+        else sys.stdin
+    )
+    outstream = (
+        io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n", write_through=True)
+        if hasattr(sys.stdout, "buffer")
+        else sys.stdout
+    )
+    try:
+        return server.serve(instream, outstream)
+    except KeyboardInterrupt:
+        return 0
+
+
 def cmd_skill_install(args: argparse.Namespace) -> int:
     if args.check and args.force:
         print("--check is read-only and cannot be combined with --force.", file=sys.stderr)
@@ -363,6 +398,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.add_argument("--no-color", action="store_true", help="Disable colored output")
     p_status.add_argument("--json", action="store_true", help="Output JSON")
     p_status.set_defaults(func=cmd_status)
+
+    p_mcp = sub.add_parser("mcp", help="Run a local MCP server on stdio so AI agents can use the vault safely")
+    p_mcp.add_argument("--read-only", action="store_true", help="Hide tools that write notes (capture, progress)")
+    p_mcp.add_argument(
+        "--print-config",
+        choices=[*CLIENT_CONFIGS, "all"],
+        metavar="CLIENT",
+        help="Print a setup snippet instead of serving: " + ", ".join([*CLIENT_CONFIGS, "all"]),
+    )
+    p_mcp.set_defaults(func=cmd_mcp)
 
     p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")
     p_bak.add_argument("paths", nargs="*", help="Optional files or folders to include in this backup")
