@@ -174,5 +174,66 @@ class NoteHelmMcpReadToolTests(McpTestBase):
         self.assertNotIn("structuredContent", result)
 
 
+class NoteHelmMcpWriteToolTests(McpTestBase):
+    def test_capture_saves_new_note_with_client_origin(self) -> None:
+        self.request("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "claude-code"}})
+        first = self.call("capture_inbox", {"text": "Check MTU 9000 on VLAN 60", "title": "VLAN check"})
+        second = self.call("capture_inbox", {"text": "Second note", "title": "VLAN check"})
+        self.assertFalse(first["isError"])
+        self.assertEqual(first["structuredContent"]["path"], "00 Inbox/VLAN check.md")
+        self.assertEqual(second["structuredContent"]["path"], "00 Inbox/VLAN check (2).md")
+        saved = (self.vault / "00 Inbox" / "VLAN check.md").read_text(encoding="utf-8")
+        self.assertIn("**Origin:** claude-code via NoteHelm MCP", saved)
+        self.assertIn("Check MTU 9000 on VLAN 60", saved)
+
+    def test_capture_refuses_secrets_and_writes_nothing(self) -> None:
+        fake_token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        result = self.call("capture_inbox", {"text": f"my token is {fake_token}", "title": "Leak"})
+        self.assertTrue(result["isError"])
+        self.assertIn("GitHub token", result["content"][0]["text"])
+        self.assertNotIn(fake_token, result["content"][0]["text"])
+        self.assertFalse((self.vault / "00 Inbox" / "Leak.md").exists())
+
+    def test_update_progress_previews_by_default_then_applies(self) -> None:
+        start_here = self.vault / "Start Here.md"
+        hub = self.vault / "10 Projects" / "Cluster Alpha.md"
+        hub.write_text(
+            hub.read_text(encoding="utf-8").replace("- [ ] Define initial goals", "- [x] Define initial goals"),
+            encoding="utf-8",
+        )
+        before = start_here.read_text(encoding="utf-8")
+
+        preview = self.call("update_progress")
+        self.assertIn("Preview only", preview["content"][0]["text"])
+        self.assertFalse(preview["structuredContent"]["applied"])
+        self.assertEqual(start_here.read_text(encoding="utf-8"), before)
+
+        applied = self.call("update_progress", {"apply": True})
+        self.assertTrue(applied["structuredContent"]["changed"])
+        self.assertIn("`1 / 3`", start_here.read_text(encoding="utf-8"))
+
+    def test_read_only_mode_hides_and_blocks_write_tools(self) -> None:
+        server = self.make_server(read_only=True)
+        listed = {t["name"] for t in self.request("tools/list", server=server)["result"]["tools"]}
+        self.assertNotIn("capture_inbox", listed)
+        self.assertNotIn("update_progress", listed)
+        self.assertIn("search_vault", listed)
+
+        blocked = self.call("capture_inbox", {"text": "hello"}, server=server)
+        self.assertTrue(blocked["isError"])
+        self.assertIn("--read-only", blocked["content"][0]["text"])
+        self.assertEqual(list((self.vault / "00 Inbox").glob("*.md")), [])
+
+        init = self.request("initialize", {"protocolVersion": "2025-06-18"}, server=server)
+        self.assertIn("read-only", init["result"]["instructions"])
+
+    def test_write_tools_are_annotated_honestly(self) -> None:
+        tools = {t["name"]: t["annotations"] for t in self.request("tools/list")["result"]["tools"]}
+        self.assertFalse(tools["capture_inbox"]["readOnlyHint"])
+        self.assertFalse(tools["capture_inbox"]["destructiveHint"])
+        self.assertFalse(tools["update_progress"]["readOnlyHint"])
+        self.assertTrue(tools["update_progress"]["destructiveHint"])
+
+
 if __name__ == "__main__":
     unittest.main()

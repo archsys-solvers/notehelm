@@ -16,12 +16,13 @@ from typing import Any, Callable, TextIO
 
 from . import __version__
 from .backup import format_backup_plan, prepare_backup
-from .doctor import format_doctor_report, is_sensitive_path, run_doctor
-from .progress import format_progress_table, scan_projects
+from .doctor import format_doctor_report, is_sensitive_path, run_doctor, scan_text_for_secrets
+from .progress import format_progress_table, scan_projects, sync_start_here_progress
 from .status import collect_status, format_status
 from .vault import (
     build_note_index,
     build_project_context,
+    capture_to_inbox,
     extract_date_hint,
     extract_title,
     format_context_markdown,
@@ -302,6 +303,53 @@ def _tool_preview_backup(server: "McpServer", args: dict[str, Any]) -> ToolResul
     return ToolResult(format_backup_plan(plan) + note, plan.to_dict())
 
 
+# --------------------------------------------------------------------------- write tools (hidden with --read-only)
+
+
+def _tool_capture_inbox(server: "McpServer", args: dict[str, Any]) -> ToolResult:
+    text = _arg_str(args, "text", required=True, max_len=20000)
+    assert text is not None
+    title = _arg_str(args, "title", max_len=120)
+    source = _arg_str(args, "source", max_len=500)
+    source_date = _arg_str(args, "source_date", max_len=100)
+
+    findings = scan_text_for_secrets("capture", "\n".join(part for part in (title, text, source) if part))
+    if findings:
+        kinds = ", ".join(sorted({f.kind for f in findings}))
+        raise ToolError(
+            f"Refused: this looks like it contains a secret ({kinds}). Nothing was saved. "
+            "Remove the secret and try again; secrets never go into the vault."
+        )
+
+    origin = source or (f"{server.client_name} via NoteHelm MCP" if server.client_name else "AI agent via NoteHelm MCP")
+    path = capture_to_inbox(server.vault, text, title=title, source=origin, source_date=source_date)
+    rel = path.relative_to(server.vault).as_posix()
+    return ToolResult(
+        f"Saved to `{rel}` as a new note (nothing was overwritten). "
+        "It stays in 00 Inbox until the user sorts it.",
+        {"path": rel, "origin": origin, "source_date": source_date or "unknown"},
+    )
+
+
+def _tool_update_progress(server: "McpServer", args: dict[str, Any]) -> ToolResult:
+    apply = _arg_bool(args, "apply", False)
+    if not (server.vault / "Start Here.md").is_file():
+        raise ToolError("Start Here.md was not found in the vault, so there is no progress table to update.")
+    projects = scan_projects(server.vault)
+    table = format_progress_table(projects, markdown=True)
+    data: dict[str, Any] = {"applied": apply, "projects": [p.to_dict() for p in projects]}
+    if not apply:
+        return ToolResult(
+            "Preview only, nothing was written. Show this to the user and call again with apply=true "
+            "only after they agree.\n\n" + table,
+            data,
+        )
+    changed = sync_start_here_progress(server.vault)
+    data["changed"] = changed
+    head = "Updated the progress table in `Start Here.md`." if changed else "`Start Here.md` was already up to date."
+    return ToolResult(f"{head}\n\n{table}", data)
+
+
 def build_tools() -> list[Tool]:
     return [
         Tool(
@@ -397,6 +445,44 @@ def build_tools() -> list[Tool]:
             _tool_preview_backup,
             open_world=True,
         ),
+        Tool(
+            "capture_inbox",
+            "Capture to inbox",
+            "Save a new note in 00 Inbox with origin, source date, and capture date. Never overwrites a note. "
+            "Only use it when the user asks to keep something. Text that looks like a secret is refused.",
+            _schema(
+                {
+                    "text": {"type": "string", "description": "What to save."},
+                    "title": {"type": "string", "description": "Optional short title (becomes the file name)."},
+                    "source": {"type": "string", "description": "Where it came from (URL, chat, PR, book)."},
+                    "source_date": {"type": "string", "description": "Original date if known, e.g. '18 Dec 2026'."},
+                },
+                ["text"],
+            ),
+            _tool_capture_inbox,
+            read_only=False,
+            destructive=False,
+            idempotent=False,
+        ),
+        Tool(
+            "update_progress",
+            "Update progress table",
+            "Rebuild the project progress table in Start Here.md from the checklists in 10 Projects/. "
+            "Defaults to a preview; pass apply=true only after the user agrees.",
+            _schema(
+                {
+                    "apply": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "Write the table. Leave false to preview.",
+                    }
+                }
+            ),
+            _tool_update_progress,
+            read_only=False,
+            destructive=True,
+            idempotent=True,
+        ),
     ]
 
 
@@ -412,8 +498,9 @@ def _dump(obj: Any) -> str:
 
 
 class McpServer:
-    def __init__(self, vault: Path, *, log: TextIO | None = None) -> None:
+    def __init__(self, vault: Path, *, read_only: bool = False, log: TextIO | None = None) -> None:
         self.vault = vault.expanduser().resolve()
+        self.read_only = read_only
         self.log_stream = log if log is not None else sys.stderr
         self.protocol_version = LATEST_PROTOCOL_VERSION
         self.initialized = False
@@ -426,7 +513,7 @@ class McpServer:
         print(f"[notehelm mcp] {message}", file=self.log_stream, flush=True)
 
     def visible_tools(self) -> list[Tool]:
-        return list(self.tools.values())
+        return [tool for tool in self.tools.values() if tool.read_only or not self.read_only]
 
     def instructions(self) -> str:
         parts = [
@@ -437,6 +524,9 @@ class McpServer:
             "- Never put secrets (tokens, passwords, keys, bank details) into notes.",
             "- Do not move, merge, or delete notes. NoteHelm never commits or pushes over MCP; "
             "the user backs up with `notehelm backup`.",
+            "- This server is read-only: you can search and read, but not save notes."
+            if self.read_only
+            else "- Only save to the inbox when the user asks, and preview progress changes before applying them.",
         ]
         agents_md = self.vault / "AGENTS.md"
         if agents_md.is_file():
@@ -554,7 +644,7 @@ class McpServer:
         return None if reply is None else _dump(reply)
 
     def serve(self, instream: TextIO, outstream: TextIO) -> int:
-        self.log(f"serving {self.vault} on stdio")
+        self.log(f"serving {self.vault} on stdio ({'read-only' if self.read_only else 'read + inbox capture'})")
         if not (self.vault / "AGENTS.md").is_file():
             self.log("warning: no AGENTS.md in this folder; is --vault pointing at your second brain?")
         while True:

@@ -294,7 +294,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_mcp(args: argparse.Namespace) -> int:
     vault = resolve_vault(args.vault)
-    server = McpServer(vault)
+    server = McpServer(vault, read_only=args.read_only)
     # MCP stdio is UTF-8 with bare \n line endings on every OS.
     instream = (
         io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
@@ -387,6 +387,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_status.set_defaults(func=cmd_status)
 
     p_mcp = sub.add_parser("mcp", help="Run a local MCP server on stdio so AI agents can use the vault safely")
+    p_mcp.add_argument("--read-only", action="store_true", help="Hide tools that write notes (capture, progress)")
     p_mcp.set_defaults(func=cmd_mcp)
 
     p_bak = sub.add_parser("backup", help="Run doctor, preview git status/diff, and safely commit or push")
