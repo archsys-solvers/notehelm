@@ -37,6 +37,10 @@ Your notes stay plain Markdown in Git on your own machine. No database, no backg
   Read checklists in `10 Projects/` and update the summary in `Start Here.md`.
 - **`notehelm backup [paths...]`**  
   Run `doctor`, preview `git status` and diff, commit and push only approved files, and verify local and remote commits match.
+- **`notehelm agents sync`**  
+  Keep `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `.cursor/rules/second-brain.mdc` synced without overwriting custom edits unless `--force` is passed.
+- **`notehelm skill install`**  
+  Install a machine-local `second-brain` skill into `~/.agents`, `~/.claude`, and `~/.codex` without putting local paths into Git.
 
 ## Install
 
@@ -90,6 +94,12 @@ notehelm --vault ~/SecondBrain backup
 
 # Commit and push approved files (never force-pushes)
 notehelm --vault ~/SecondBrain backup --commit --push -m "update notes" "10 Projects/GPU Cluster Lab.md"
+
+# Sync vault agent files (AGENTS.md, CLAUDE.md, GEMINI.md, Cursor rules)
+notehelm --vault ~/SecondBrain agents sync --check
+
+# Install machine-local second-brain skill across ~/.agents, ~/.claude, ~/.codex
+notehelm --vault ~/SecondBrain skill install --dry-run
 ```
 
 ## Vault layout
