@@ -1,6 +1,11 @@
 <div align="center">
-  <img src="assets/notehelm-avatar.png" width="120" height="120" alt="NoteHelm">
-  <h1>NoteHelm</h1>
+  <p>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/logo-banner-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="assets/logo-banner.png">
+      <img src="assets/logo-banner.png" width="680" alt="NoteHelm: Local Obsidian + Git vault for any AI agent">
+    </picture>
+  </p>
   <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready to use as a second brain.</p>
   <p>
     <img src="https://img.shields.io/badge/status-in%20progress-d97706?style=flat-square" alt="Status: In Progress">
