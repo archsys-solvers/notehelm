@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/notehelm-avatar.svg" width="112" height="112" alt="NoteHelm">
+  <img src="assets/notehelm-avatar.png" width="120" height="120" alt="NoteHelm">
   <h1>NoteHelm</h1>
   <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready to use as a second brain.</p>
   <p>
