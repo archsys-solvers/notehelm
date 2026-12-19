@@ -1,9 +1,9 @@
 <div align="center">
-  <p>
+  <p align="center">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/logo-banner-dark.png">
       <source media="(prefers-color-scheme: light)" srcset="assets/logo-banner.png">
-      <img src="assets/logo-banner.png" width="680" alt="NoteHelm: Local Obsidian + Git vault for any AI agent">
+      <img src="assets/logo-banner.png" width="312" height="90" alt="NoteHelm: Local Obsidian + Git vault for any AI agent">
     </picture>
   </p>
   <p>A small CLI for keeping a local Obsidian + Git vault clean, checked, and ready to use as a second brain.</p>
